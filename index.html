@@ -315,12 +315,30 @@
   .stats-list-btn:hover { color: var(--text); }
   .stats-month-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
   .stats-month-title { font-size: 13px; font-weight: 700; color: var(--text); }
-  .stats-month-summary { display: flex; gap: 18px; margin: 10px 0 4px; font-size: 12px; color: var(--text-dim); }
+  .stats-month-summary { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 4px; font-size: 12px; color: var(--text-dim); }
   .stats-month-summary b { color: var(--text); font-family: var(--mono); }
   .chart-legend { display: flex; gap: 16px; margin-top: 6px; font-size: 11px; color: var(--text-dim); }
   .chart-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
   .chart-tooltip { position: absolute; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 11px; line-height: 1.5; pointer-events: none; }
   .stats-chart-svg { width: 100%; aspect-ratio: 640 / 220; height: auto; }
+  .show-chart-wrap { position: relative; }
+  .show-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; }
+  .show-legend-item { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; padding: 2px 0; font-size: 12px; color: var(--text-dim); cursor: pointer; font-family: inherit; }
+  .show-legend-item i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  .show-legend-item.off { color: var(--text-faint); text-decoration: line-through; }
+  .show-legend-item:hover { color: var(--text); }
+  .src-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+  .chart-tooltip .tt-week { font-weight: 700; color: var(--text); margin-bottom: 2px; }
+  .chart-tooltip .tt-year { color: var(--text-faint); font-size: 10px; margin-top: 4px; }
+  .chart-tooltip .tt-total { color: var(--text); }
+  .chart-tooltip .tt-total b { font-family: var(--mono); }
+  .chart-tooltip .tt-src { color: var(--text-dim); white-space: nowrap; }
+  .chart-tooltip .tt-pct { color: var(--text-faint); }
+  .stats-month-summary .sms-total-label { font-size: 11px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .04em; }
+  .stats-month-summary .sms-total { font-size: 26px; font-weight: 700; color: var(--text); font-family: var(--mono); line-height: 1.2; margin-bottom: 4px; }
+  .stats-month-summary .sms-src { font-size: 12px; color: var(--text-dim); }
+  .stats-list-total { font-family: var(--mono); font-weight: 700; color: var(--text); width: 72px; flex-shrink: 0; text-align: right; }
+  .stats-list-split { flex: 1; font-size: 11px; color: var(--text-faint); }
   .benchmark-section { position: relative; }
   .top-nav { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
   .top-nav-btn { background: transparent; border: none; color: var(--text-dim); font-size: 13px; font-weight: 600; padding: 6px 4px; cursor: pointer; border-bottom: 2px solid transparent; border-radius: 0; }
@@ -2280,16 +2298,15 @@ async function openShow(showId, fromHistory, isShared) {
       <div class="year-toggle-row" id="yearToggle_${showId}">
         ${[2024,2025,2026].map(y => `<label class="year-checkbox"><input type="checkbox" data-year="${y}" ${y===2026?'checked':''} onchange="refreshShowChart('${showId}')"> <span style="color:${YEAR_COLORS[y]}">${y}</span></label>`).join('')}
       </div>
-      <div class="metric-toggle-row" id="metricToggle_${showId}">
-        ${METRIC_DEFS.map(m => `<label class="year-checkbox"><input type="checkbox" data-metric="${m.key}" ${m.defaultOn?'checked':''} onchange="refreshShowChart('${showId}')"> <span style="color:${m.color}">${m.label}</span></label>`).join('')}
-      </div>
       <div class="benchmark-section">
-        <div id="showChartWrap_${showId}">${renderShowChart(showId, stats.filter(s=>s.year===2026), window.__showAudioType[showId], METRIC_DEFS.filter(m=>m.defaultOn).map(m=>m.key))}</div>
+        <div class="show-legend" id="metricToggle_${showId}">${showLegendHtml(showId)}</div>
+        <div id="showChartWrap_${showId}" class="show-chart-wrap">${renderShowChart(showId, stats.filter(s=>s.year===2026), window.__showAudioType[showId], getActiveMetrics(showId))}</div>
         <div class="stats-add-row">
           <input type="text" placeholder="jaar" id="showStatYear_${showId}" style="width:60px;" value="2026">
           <input type="text" placeholder="week" id="showStatWeek_${showId}" style="width:60px;">
           <input type="number" placeholder="Audio downloads" id="showStatDownloads_${showId}">
           <input type="number" placeholder="YouTube views" id="showStatYoutube_${showId}">
+          <input type="number" placeholder="Blue Billywig views" id="showStatBb_${showId}">
           <button class="small primary" onclick="addShowStatWeek('${showId}')">Toevoegen</button>
         </div>
         ${stats.length ? `
@@ -2476,10 +2493,12 @@ function groupStatsByMonth(stats) {
     g.weeks.sort((a,b) => b.week_number - a.week_number || b.year - a.year);
     const springcastSum = g.weeks.reduce((sum,s) => sum + (s.downloads||0), 0);
     const youtubeSum = g.weeks.reduce((sum,s) => sum + (s.youtube_views||0), 0);
+    const bbSum = g.weeks.reduce((sum,s) => sum + (s.bb_views||0), 0);
     g.label = MONTH_NAMES_NL[g.month].charAt(0).toUpperCase() + MONTH_NAMES_NL[g.month].slice(1) + ' ' + g.year;
     g.springcastSum = springcastSum;
     g.youtubeSum = youtubeSum;
-    g.totalSum = springcastSum + youtubeSum;
+    g.bbSum = bbSum;
+    g.totalSum = springcastSum + youtubeSum + bbSum;
     return g;
   });
   groups.sort((a,b) => (b.year - a.year) || (b.month - a.month));
@@ -2499,15 +2518,17 @@ function renderStatsMonthPager(showId, groupIndex) {
       <button class="ghost small" ${groupIndex <= 0 ? 'disabled' : ''} onclick="renderStatsMonthPager('${showId}', ${groupIndex-1})">volgende maand \u2192</button>
     </div>
     <div class="stats-month-summary">
-      <span>Audio downloads: <b>${g.springcastSum.toLocaleString('nl-NL')}</b></span>
-      <span>YouTube: <b>${g.youtubeSum.toLocaleString('nl-NL')}</b></span>
-      <span>Totaal: <b>${g.totalSum.toLocaleString('nl-NL')}</b></span>
+      <div class="sms-total-label">Totaal</div>
+      <div class="sms-total">${g.totalSum.toLocaleString('nl-NL')}</div>
+      <div class="sms-src">${srcDot('#5b8def')}Audio ${g.springcastSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.springcastSum, g.totalSum)}</div>
+      <div class="sms-src">${srcDot('#e2585a')}YouTube ${g.youtubeSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.youtubeSum, g.totalSum)}</div>
+      <div class="sms-src">${srcDot('#f2b84b')}Blue Billywig ${g.bbSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.bbSum, g.totalSum)}</div>
     </div>
     <div class="stats-list">${g.weeks.map(s => `
       <div class="stats-list-row">
         <span class="stats-list-week">${s.year} \u00b7 ${escapeHtml(s.week_label || ('week '+s.week_number))}</span>
-        <span class="stats-list-val">Audio downloads: ${s.downloads ?? '\u2013'}</span>
-        <span class="stats-list-val">YouTube: ${s.youtube_views ?? '\u2013'}</span>
+        <span class="stats-list-total">${metricValue(s,'totaal').toLocaleString('nl-NL')}</span>
+        <span class="stats-list-split">${srcDot('#5b8def')}Audio ${fmtNl(s.downloads)} \u00b7 ${srcDot('#e2585a')}YouTube ${fmtNl(s.youtube_views)} \u00b7 ${srcDot('#f2b84b')}Blue Billywig ${fmtNl(s.bb_views)}</span>
         <button class="stats-list-btn" onclick="editShowStat('${showId}','${s.id}')">\u270e</button>
         <button class="stats-list-btn" onclick="deleteShowStat('${showId}','${s.id}')">\u00d7</button>
       </div>
@@ -2516,21 +2537,52 @@ function renderStatsMonthPager(showId, groupIndex) {
 }
 const METRIC_DEFS = [
   { key: 'totaal', label: 'Totaal', color: '#f4f1ea', defaultOn: true },
-  { key: 'springcast', label: 'Audio downloads', color: '#5b8def', defaultOn: true },
-  { key: 'youtube', label: 'YouTube', color: '#e2585a', defaultOn: true }
+  { key: 'springcast', label: 'Audio', color: '#5b8def', defaultOn: true },
+  { key: 'youtube', label: 'YouTube', color: '#e2585a', defaultOn: true },
+  { key: 'bb', label: 'Blue Billywig', color: '#f2b84b', defaultOn: true }
 ];
+const SOURCE_DEFS = METRIC_DEFS.filter(m => m.key !== 'totaal');
 const YEAR_DASH = { 2026: 'none', 2025: '7,4', 2024: '2,3' };
+// Totaal is altijd de som van alle drie de bronnen; lege waarden tellen als 0.
 function metricValue(s, metricKey) {
   if (metricKey === 'springcast') return s.downloads || 0;
   if (metricKey === 'youtube') return s.youtube_views || 0;
-  return (s.downloads || 0) + (s.youtube_views || 0);
+  if (metricKey === 'bb') return s.bb_views || 0;
+  return (s.downloads || 0) + (s.youtube_views || 0) + (s.bb_views || 0);
+}
+function rawMetricValue(s, metricKey) {
+  if (metricKey === 'springcast') return s.downloads;
+  if (metricKey === 'youtube') return s.youtube_views;
+  if (metricKey === 'bb') return s.bb_views;
+  return metricValue(s, 'totaal');
+}
+function fmtNl(v) { return (v === null || v === undefined) ? '–' : Number(v).toLocaleString('nl-NL'); }
+function pctOf(part, total) { return total > 0 ? Math.round((part / total) * 100) + '%' : '–'; }
+function srcDot(color) { return `<i class="src-dot" style="background:${color}"></i>`; }
+function getActiveMetrics(showId) {
+  window.__showMetricState = window.__showMetricState || {};
+  if (!window.__showMetricState[showId]) window.__showMetricState[showId] = METRIC_DEFS.filter(m => m.defaultOn).map(m => m.key);
+  return window.__showMetricState[showId];
+}
+function showLegendHtml(showId) {
+  const active = getActiveMetrics(showId);
+  return METRIC_DEFS.map(m => {
+    const on = active.includes(m.key);
+    return `<button type="button" class="show-legend-item${on ? '' : ' off'}" onclick="toggleShowMetric('${showId}','${m.key}')"><i style="background:${on ? m.color : 'var(--text-faint)'}"></i>${m.label}</button>`;
+  }).join('');
+}
+function toggleShowMetric(showId, key) {
+  const active = getActiveMetrics(showId);
+  window.__showMetricState[showId] = active.includes(key) ? active.filter(k => k !== key) : [...active, key];
+  const legend = document.getElementById('metricToggle_' + showId);
+  if (legend) legend.innerHTML = showLegendHtml(showId);
+  refreshShowChart(showId);
 }
 function refreshShowChart(showId) {
   const stats = window.__showStatsCache[showId] || [];
   const checkedYears = Array.from(document.querySelectorAll(`#yearToggle_${showId} input:checked`)).map(el => Number(el.dataset.year));
-  const checkedMetrics = Array.from(document.querySelectorAll(`#metricToggle_${showId} input:checked`)).map(el => el.dataset.metric);
   const filtered = stats.filter(s => checkedYears.includes(s.year));
-  document.getElementById('showChartWrap_' + showId).innerHTML = renderShowChart(showId, filtered, window.__showAudioType[showId] || 'audio', checkedMetrics);
+  document.getElementById('showChartWrap_' + showId).innerHTML = renderShowChart(showId, filtered, window.__showAudioType[showId] || 'audio', getActiveMetrics(showId));
 }
 function formatAxisNumber(n) {
   if (n >= 1000) { const k = n/1000; return (Math.round(k*10)/10).toString().replace(/\.0$/,'') + 'K'; }
@@ -2554,49 +2606,101 @@ function renderChartAxes({ padL, padT, plotW, plotH, maxWeek, maxVal, xFor, yFor
   }
   return yTicks.join('') + xTicks.join('');
 }
+// Afgeronde y-as: stap van 1/2/2,5/5 x 10^n, ongeveer 4 lijnen.
+function niceAxis(maxData) {
+  if (!(maxData > 0)) return { max: 10, step: 2.5 };
+  const rough = maxData / 4;
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * pow).find(st => st >= rough);
+  return { max: Math.ceil(maxData / step) * step, step };
+}
+// Licht afgeronde lijn (Catmull-Rom naar bezier, tension ~0.3)
+function smoothPath(points, tension) {
+  if (!points.length) return '';
+  if (points.length === 1) return `M${points[0][0]},${points[0][1]}`;
+  const t = tension == null ? 0.3 : tension;
+  let d = `M${points[0][0]},${points[0][1]}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i-1] || points[i], p1 = points[i], p2 = points[i+1], p3 = points[i+2] || p2;
+    let c1x = p1[0] + (p2[0]-p0[0]) * t / 2, c1y = p1[1] + (p2[1]-p0[1]) * t / 2;
+    let c2x = p2[0] - (p3[0]-p1[0]) * t / 2, c2y = p2[1] - (p3[1]-p1[1]) * t / 2;
+    // voorkom dat de curve voorbij een meetpunt schiet (bijv. onder de nul)
+    const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
+    c1y = Math.min(hi, Math.max(lo, c1y)); c2y = Math.min(hi, Math.max(lo, c2y));
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
 function renderShowChart(showId, stats, audioType, activeMetrics) {
-  activeMetrics = (activeMetrics && activeMetrics.length) ? activeMetrics : ['totaal'];
+  activeMetrics = activeMetrics || [];
   if (!stats.length) return '<div class="state-msg" style="padding:20px 0;">Nog geen cijfers voor de geselecteerde jaren.</div>';
   const thresholds = audioType === 'audio_video' ? {orange:2500, green:6500} : {orange:1500, green:4500};
-  const width=640,height=220,padL=44,padR=16,padT=16,padB=28;
+  const width=640,height=220,padL=40,padR=12,padT=12,padB=26;
   const plotW=width-padL-padR, plotH=height-padT-padB;
   const byYear = {};
   stats.forEach(s => { (byYear[s.year] = byYear[s.year]||[]).push(s); });
   Object.values(byYear).forEach(arr => arr.sort((a,b)=>a.week_number-b.week_number));
-  const maxWeek = Math.max(...stats.map(s=>s.week_number), 1);
-  const maxVal = Math.max(thresholds.green*1.15, ...stats.flatMap(s => activeMetrics.map(m => metricValue(s,m))), 1);
-  const xFor = w => padL + ((w-1)/(Math.max(maxWeek-1,1)))*plotW;
+  const minWeek = Math.min(...stats.map(s=>s.week_number));
+  const maxWeek = Math.max(...stats.map(s=>s.week_number), minWeek + 1);
+  // y-as schaalt mee met de lijnen die nu zichtbaar zijn
+  const maxData = Math.max(0, ...stats.flatMap(s => activeMetrics.map(m => metricValue(s,m))));
+  const { max: maxVal, step } = niceAxis(maxData);
+  const xFor = w => padL + ((w-minWeek)/(maxWeek-minWeek))*plotW;
   const yFor = v => padT+plotH-(v/maxVal)*plotH;
   window.__showChartGeom = window.__showChartGeom || {};
   window.__showChartGeom[showId] = { byYear, xFor, yFor, width, height, activeMetrics };
 
-  const zones = `
-    <rect x="${padL}" y="${padT}" width="${plotW}" height="${Math.max(0,yFor(thresholds.green)-padT)}" fill="var(--green)" opacity="0.07"/>
-    <rect x="${padL}" y="${yFor(thresholds.green)}" width="${plotW}" height="${Math.max(0,yFor(thresholds.orange)-yFor(thresholds.green))}" fill="var(--orange)" opacity="0.07"/>
-    <rect x="${padL}" y="${yFor(thresholds.orange)}" width="${plotW}" height="${Math.max(0,padT+plotH-yFor(thresholds.orange))}" fill="var(--red)" opacity="0.07"/>`;
-  const dashedLines = `
-    <line x1="${padL}" y1="${yFor(thresholds.green)}" x2="${padL+plotW}" y2="${yFor(thresholds.green)}" stroke="var(--green)" stroke-dasharray="4,3" stroke-width="1"/>
-    <text x="${padL+plotW-2}" y="${yFor(thresholds.green)-4}" text-anchor="end" font-size="9" fill="var(--green)">groen</text>
-    <line x1="${padL}" y1="${yFor(thresholds.orange)}" x2="${padL+plotW}" y2="${yFor(thresholds.orange)}" stroke="var(--orange)" stroke-dasharray="4,3" stroke-width="1"/>
-    <text x="${padL+plotW-2}" y="${yFor(thresholds.orange)-4}" text-anchor="end" font-size="9" fill="var(--orange)">oranje</text>`;
-  const lines = Object.keys(byYear).sort().map(year => activeMetrics.map(metricKey => {
-    const metricDef = METRIC_DEFS.find(m => m.key === metricKey);
+  // Alleen lichte horizontale rasterlijnen
+  let grid = '';
+  for (let v = 0; v <= maxVal + step/2; v += step) {
+    const y = yFor(v);
+    grid += `<line x1="${padL}" y1="${y}" x2="${padL+plotW}" y2="${y}" stroke="var(--border)" stroke-width="1" opacity="${v===0?0.9:0.45}"/>`;
+    grid += `<text x="${padL-8}" y="${y+3}" text-anchor="end" font-size="9" fill="var(--text-faint)">${formatAxisNumber(v)}</text>`;
+  }
+  // x-as: weeknummers, bij veel weken elk 2e of 4e label
+  const span = maxWeek - minWeek + 1;
+  const xStep = span <= 14 ? 1 : (span <= 28 ? 2 : 4);
+  let xLabels = '';
+  for (let w = minWeek; w <= maxWeek; w += xStep) {
+    xLabels += `<text x="${xFor(w)}" y="${padT+plotH+16}" text-anchor="middle" font-size="9" fill="var(--text-faint)">wk ${w}</text>`;
+  }
+  // Benchmarklijnen (groen/oranje) alleen tonen als ze binnen het bereik vallen
+  const bench = [['green','groen'],['orange','oranje']].filter(([k]) => thresholds[k] <= maxVal).map(([k,lbl]) => `
+    <line x1="${padL}" y1="${yFor(thresholds[k])}" x2="${padL+plotW}" y2="${yFor(thresholds[k])}" stroke="var(--${k})" stroke-dasharray="3,4" stroke-width="1" opacity="0.45"/>
+    <text x="${padL+plotW-2}" y="${yFor(thresholds[k])-4}" text-anchor="end" font-size="9" fill="var(--${k})" opacity="0.7">${lbl}</text>`).join('');
+
+  const years = Object.keys(byYear).sort();
+  const newestYear = years[years.length-1];
+  const baseY = padT + plotH;
+  // Bronnen eerst (onder), Totaal als laatste (boven)
+  const drawOrder = ['bb','youtube','springcast','totaal'].filter(k => activeMetrics.includes(k));
+  let fills = '', lines = '';
+  years.forEach(year => {
     const arr = byYear[year];
-    const pts = arr.map(s => `${xFor(s.week_number)},${yFor(metricValue(s,metricKey))}`).join(' ');
     const dash = YEAR_DASH[year] || 'none';
-    return `<polyline points="${pts}" fill="none" stroke="${metricDef.color}" stroke-width="2" ${dash!=='none'?`stroke-dasharray="${dash}"`:''}/>` + arr.map(s=>`<circle cx="${xFor(s.week_number)}" cy="${yFor(metricValue(s,metricKey))}" r="2.5" fill="${metricDef.color}"/>`).join('');
-  }).join('')).join('');
-  const metricLegend = activeMetrics.map(mk => { const d = METRIC_DEFS.find(m=>m.key===mk); return `<span><i style="background:${d.color}"></i>${d.label}</span>`; }).join('');
-  const yearsShown = Object.keys(byYear).sort();
-  const yearNote = yearsShown.length > 1 ? `<div class="hint" style="margin-top:4px;">Lijnstijl per jaar: ${yearsShown.map(y=>`${y} ${YEAR_DASH[y]==='none'?'(doorgetrokken)':(YEAR_DASH[y]==='7,4'?'(streep)':'(stip)')}`).join(', ')}</div>` : '';
-  const axes = renderChartAxes({ padL, padT, plotW, plotH, maxWeek, maxVal, xFor, yFor });
+    const dashAttr = dash !== 'none' ? `stroke-dasharray="${dash}"` : '';
+    drawOrder.forEach(mk => {
+      const d = METRIC_DEFS.find(m => m.key === mk);
+      const pts = arr.map(s => [xFor(s.week_number), yFor(metricValue(s, mk))]);
+      const path = smoothPath(pts, 0.3);
+      if (mk === 'totaal') {
+        if (year === newestYear && pts.length > 1) {
+          fills += `<path d="${path} L${pts[pts.length-1][0].toFixed(1)},${baseY} L${pts[0][0].toFixed(1)},${baseY} Z" fill="${d.color}" opacity="0.08"/>`;
+        }
+        lines += `<path d="${path}" fill="none" stroke="${d.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" ${dashAttr}/>`;
+      } else {
+        lines += `<path d="${path}" fill="none" stroke="${d.color}" stroke-width="1.5" stroke-opacity="0.7" stroke-linecap="round" stroke-linejoin="round" ${dashAttr}/>`;
+      }
+      if (pts.length === 1) lines += `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="${mk==='totaal'?3:2}" fill="${d.color}"/>`;
+    });
+  });
+  const yearNote = years.length > 1 ? `<div class="hint" style="margin-top:4px;">Lijnstijl per jaar: ${years.map(y=>`${y} ${YEAR_DASH[y]==='none'?'(doorgetrokken)':(YEAR_DASH[y]==='7,4'?'(streep)':'(stip)')}`).join(', ')}</div>` : '';
 
   return `
     <svg viewBox="0 0 ${width} ${height}" id="showChartSvg_${showId}" class="stats-chart-svg" onmousemove="handleShowChartHover(event,'${showId}')" onmouseleave="hideShowChartHover('${showId}')">
-      ${axes}${zones}${dashedLines}${lines}
-      <g id="showCrosshair_${showId}" style="display:none;"><line id="showCrossLine_${showId}" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="var(--text-faint)" stroke-width="1"/></g>
+      ${grid}${xLabels}${bench}${fills}${lines}
+      <g id="showCrosshair_${showId}" style="display:none;"><line id="showCrossLine_${showId}" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="var(--text-faint)" stroke-width="1" opacity="0.6"/><g id="showHoverDots_${showId}"></g></g>
     </svg>
-    <div class="chart-legend">${metricLegend}</div>
     ${yearNote}
     <div id="showChartTooltip_${showId}" class="chart-tooltip hidden"></div>
   `;
@@ -2614,25 +2718,36 @@ function handleShowChartHover(evt, showId) {
   allWeeks.forEach(w => { const d = Math.abs(geom.xFor(w) - xInSvg); if (d < bestDist) { bestDist = d; nearestWeek = w; } });
   const cross = document.getElementById('showCrosshair_' + showId);
   const line = document.getElementById('showCrossLine_' + showId);
+  const dotsEl = document.getElementById('showHoverDots_' + showId);
   if (!cross || !line) return;
   cross.style.display = '';
-  line.setAttribute('x1', geom.xFor(nearestWeek)); line.setAttribute('x2', geom.xFor(nearestWeek));
+  const cx = geom.xFor(nearestWeek);
+  line.setAttribute('x1', cx); line.setAttribute('x2', cx);
   const tooltip = document.getElementById('showChartTooltip_' + showId);
   tooltip.classList.remove('hidden');
-  let html = `<b>week ${nearestWeek}</b>`;
-  Object.keys(geom.byYear).sort().forEach(year => {
+  let html = `<div class="tt-week">wk ${nearestWeek}</div>`;
+  let dots = '';
+  const years = Object.keys(geom.byYear).sort();
+  years.forEach(year => {
     const match = geom.byYear[year].find(s => s.week_number === nearestWeek);
     if (!match) return;
-    html += `<br><b style="color:var(--text-faint)">${year}</b>`;
+    const total = metricValue(match, 'totaal');
+    if (years.length > 1) html += `<div class="tt-year">${year}</div>`;
+    html += `<div class="tt-total">${srcDot('#f4f1ea')}Totaal <b>${total.toLocaleString('nl-NL')}</b></div>`;
+    SOURCE_DEFS.forEach(d => {
+      const raw = rawMetricValue(match, d.key);
+      html += `<div class="tt-src">${srcDot(d.color)}${d.label} ${fmtNl(raw)} <span class="tt-pct">${raw == null ? '' : '· ' + pctOf(raw, total)}</span></div>`;
+    });
     geom.activeMetrics.forEach(mk => {
-      const d = METRIC_DEFS.find(m=>m.key===mk);
-      html += `<br><span style="color:${d.color}">${d.label}</span>: ${metricValue(match, mk).toLocaleString('nl-NL')}`;
+      const d = METRIC_DEFS.find(m => m.key === mk);
+      dots += `<circle cx="${cx}" cy="${geom.yFor(metricValue(match, mk))}" r="${mk==='totaal'?4:3}" fill="${d.color}" stroke="var(--bg)" stroke-width="1.5"/>`;
     });
   });
+  if (dotsEl) dotsEl.innerHTML = dots;
   tooltip.innerHTML = html;
-  const svgRect = svg.getBoundingClientRect();
-  const px = (geom.xFor(nearestWeek)/geom.width)*svgRect.width;
-  tooltip.style.left = Math.min(px+10, svgRect.width-150) + 'px';
+  const px = (cx/geom.width)*rect.width;
+  const tw = tooltip.offsetWidth || 170;
+  tooltip.style.left = (px + 12 + tw > rect.width ? Math.max(0, px - 12 - tw) : px + 12) + 'px';
   tooltip.style.top = '4px';
 }
 function hideShowChartHover(showId) {
@@ -2645,8 +2760,9 @@ async function addShowStatWeek(showId) {
   const weekVal = document.getElementById('showStatWeek_'+showId).value.trim();
   const downloads = document.getElementById('showStatDownloads_'+showId).value;
   const youtube = document.getElementById('showStatYoutube_'+showId).value;
+  const bb = document.getElementById('showStatBb_'+showId).value;
   if (!weekVal) { alert('Vul een weeknummer in.'); return; }
-  await sbInsert('show_stats', [{ id: uid('sstat'), show_id: showId, year, week_number: Number(weekVal)||0, week_label: 'week '+weekVal, downloads: downloads?Number(downloads):null, youtube_views: youtube?Number(youtube):null }]);
+  await sbInsert('show_stats', [{ id: uid('sstat'), show_id: showId, year, week_number: Number(weekVal)||0, week_label: 'week '+weekVal, downloads: downloads?Number(downloads):null, youtube_views: youtube?Number(youtube):null, bb_views: bb?Number(bb):null }]);
   openShow(showId, true);
 }
 async function editShowStat(showId, statId) {
@@ -2662,6 +2778,7 @@ async function editShowStat(showId, statId) {
     <div class="field-row">
       <div class="field"><label>Audio downloads</label><input type="text" id="esDownloads" value="${row.downloads ?? ''}"></div>
       <div class="field"><label>YouTube views</label><input type="text" id="esYoutube" value="${row.youtube_views ?? ''}"></div>
+      <div class="field"><label>Blue Billywig views</label><input type="text" id="esBb" value="${row.bb_views ?? ''}"></div>
     </div>
     <div class="modal-actions"><button class="ghost" id="modalCancel">Annuleren</button><button class="primary" id="modalSave">Opslaan</button></div>
   `);
@@ -2669,11 +2786,13 @@ async function editShowStat(showId, statId) {
   document.getElementById('modalSave').onclick = async () => {
     const dl = document.getElementById('esDownloads').value.trim();
     const yt = document.getElementById('esYoutube').value.trim();
+    const bbv = document.getElementById('esBb').value.trim();
     await sbUpdate('show_stats', 'id=eq.'+statId, {
       year: Number(document.getElementById('esYear').value) || row.year,
       week_label: document.getElementById('esWeekLabel').value.trim(),
       downloads: dl?Number(dl):null,
-      youtube_views: yt?Number(yt):null
+      youtube_views: yt?Number(yt):null,
+      bb_views: bbv?Number(bbv):null
     });
     closeModal(); openShow(showId, true);
   };
