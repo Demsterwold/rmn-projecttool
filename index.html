@@ -2520,15 +2520,15 @@ function renderStatsMonthPager(showId, groupIndex) {
     <div class="stats-month-summary">
       <div class="sms-total-label">Totaal</div>
       <div class="sms-total">${g.totalSum.toLocaleString('nl-NL')}</div>
-      <div class="sms-src">${srcDot('#5b8def')}Audio ${g.springcastSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.springcastSum, g.totalSum)}</div>
+      <div class="sms-src">${srcDot('#f2b84b')}Audio ${g.springcastSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.springcastSum, g.totalSum)}</div>
       <div class="sms-src">${srcDot('#e2585a')}YouTube ${g.youtubeSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.youtubeSum, g.totalSum)}</div>
-      <div class="sms-src">${srcDot('#f2b84b')}Blue Billywig ${g.bbSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.bbSum, g.totalSum)}</div>
+      <div class="sms-src">${srcDot('#5b8def')}Blue Billywig ${g.bbSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.bbSum, g.totalSum)}</div>
     </div>
     <div class="stats-list">${g.weeks.map(s => `
       <div class="stats-list-row">
         <span class="stats-list-week">${s.year} \u00b7 ${escapeHtml(s.week_label || ('week '+s.week_number))}</span>
         <span class="stats-list-total">${metricValue(s,'totaal').toLocaleString('nl-NL')}</span>
-        <span class="stats-list-split">${srcDot('#5b8def')}Audio ${fmtNl(s.downloads)} \u00b7 ${srcDot('#e2585a')}YouTube ${fmtNl(s.youtube_views)} \u00b7 ${srcDot('#f2b84b')}Blue Billywig ${fmtNl(s.bb_views)}</span>
+        <span class="stats-list-split">${srcDot('#f2b84b')}Audio ${fmtNl(s.downloads)} \u00b7 ${srcDot('#e2585a')}YouTube ${fmtNl(s.youtube_views)} \u00b7 ${srcDot('#5b8def')}Blue Billywig ${fmtNl(s.bb_views)}</span>
         <button class="stats-list-btn" onclick="editShowStat('${showId}','${s.id}')">\u270e</button>
         <button class="stats-list-btn" onclick="deleteShowStat('${showId}','${s.id}')">\u00d7</button>
       </div>
@@ -2537,9 +2537,9 @@ function renderStatsMonthPager(showId, groupIndex) {
 }
 const METRIC_DEFS = [
   { key: 'totaal', label: 'Totaal', color: '#f4f1ea', defaultOn: true },
-  { key: 'springcast', label: 'Audio', color: '#5b8def', defaultOn: true },
+  { key: 'springcast', label: 'Audio', color: '#f2b84b', defaultOn: true },
   { key: 'youtube', label: 'YouTube', color: '#e2585a', defaultOn: true },
-  { key: 'bb', label: 'Blue Billywig', color: '#f2b84b', defaultOn: true }
+  { key: 'bb', label: 'Blue Billywig', color: '#5b8def', defaultOn: true }
 ];
 const SOURCE_DEFS = METRIC_DEFS.filter(m => m.key !== 'totaal');
 const YEAR_DASH = { 2026: 'none', 2025: '7,4', 2024: '2,3' };
@@ -2724,6 +2724,7 @@ function handleShowChartHover(evt, showId) {
   const cx = geom.xFor(nearestWeek);
   line.setAttribute('x1', cx); line.setAttribute('x2', cx);
   const tooltip = document.getElementById('showChartTooltip_' + showId);
+  if (!geom.activeMetrics.length) { tooltip.classList.add('hidden'); return; }
   tooltip.classList.remove('hidden');
   let html = `<div class="tt-week">wk ${nearestWeek}</div>`;
   let dots = '';
@@ -2733,8 +2734,9 @@ function handleShowChartHover(evt, showId) {
     if (!match) return;
     const total = metricValue(match, 'totaal');
     if (years.length > 1) html += `<div class="tt-year">${year}</div>`;
-    html += `<div class="tt-total">${srcDot('#f4f1ea')}Totaal <b>${total.toLocaleString('nl-NL')}</b></div>`;
-    SOURCE_DEFS.forEach(d => {
+    // Alleen de reeksen tonen die in de legenda aan staan
+    if (geom.activeMetrics.includes('totaal')) html += `<div class="tt-total">${srcDot('#f4f1ea')}Totaal <b>${total.toLocaleString('nl-NL')}</b></div>`;
+    SOURCE_DEFS.filter(d => geom.activeMetrics.includes(d.key)).forEach(d => {
       const raw = rawMetricValue(match, d.key);
       html += `<div class="tt-src">${srcDot(d.color)}${d.label} ${fmtNl(raw)} <span class="tt-pct">${raw == null ? '' : '· ' + pctOf(raw, total)}</span></div>`;
     });
@@ -2862,7 +2864,7 @@ function shareShow(showId) {
   const url = window.location.origin + window.location.pathname + '?showshare=' + showId;
   renderModal(`
     <h2>Luistercijfers delen</h2>
-    <div class="hint">Deze link toont alleen de luistercijfers van deze podcast \u2014 geen to-do's, geen andere podcasts, alleen-lezen. Navigeren tussen jaren en filteren op Audio downloads/YouTube/Totaal kan wel.</div>
+    <div class="hint">Deze link toont alleen de luistercijfers van deze podcast \u2014 geen to-do's, geen andere podcasts, alleen-lezen. Navigeren tussen jaren en filteren op Totaal/Audio/YouTube/Blue Billywig kan wel.</div>
     <div class="share-link-box">
       <input type="text" id="shareLinkInput" value="${url}" readonly onclick="this.select()">
       <button class="small primary" id="shareCopyBtn">Kopieer</button>
