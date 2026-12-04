@@ -315,13 +315,20 @@
   .stats-list-btn:hover { color: var(--text); }
   .stats-month-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
   .stats-month-title { font-size: 13px; font-weight: 700; color: var(--text); }
-  .stats-month-summary { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 4px; font-size: 12px; color: var(--text-dim); }
+  .stats-month-summary { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 28px; margin: 10px 0 4px; font-size: 12px; color: var(--text-dim); }
+  .stats-month-summary .sms-src-row { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-bottom: 6px; }
   .stats-month-summary b { color: var(--text); font-family: var(--mono); }
   .chart-legend { display: flex; gap: 16px; margin-top: 6px; font-size: 11px; color: var(--text-dim); }
   .chart-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
   .chart-tooltip { position: absolute; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 11px; line-height: 1.5; pointer-events: none; }
   .stats-chart-svg { width: 100%; aspect-ratio: 640 / 220; height: auto; }
   .show-chart-wrap { position: relative; }
+  .cmp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .cmp-head h3 { margin: 0; }
+  .cmp-top-row { display: flex; margin: 12px 0 8px; }
+  .cmp-mode-toggle { width: 230px; }
+  .cmp-month-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+  .chart-tooltip .tt-num { font-family: var(--mono); color: var(--text); margin-left: 4px; }
   .show-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; }
   .show-legend-item { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; padding: 2px 0; font-size: 12px; color: var(--text-dim); cursor: pointer; font-family: inherit; }
   .show-legend-item i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
@@ -335,7 +342,7 @@
   .chart-tooltip .tt-src { color: var(--text-dim); white-space: nowrap; }
   .chart-tooltip .tt-pct { color: var(--text-faint); }
   .stats-month-summary .sms-total-label { font-size: 11px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .04em; }
-  .stats-month-summary .sms-total { font-size: 26px; font-weight: 700; color: var(--text); font-family: var(--mono); line-height: 1.2; margin-bottom: 4px; }
+  .stats-month-summary .sms-total { font-size: 26px; font-weight: 700; color: var(--text); font-family: var(--mono); line-height: 1.2; }
   .stats-month-summary .sms-src { font-size: 12px; color: var(--text-dim); }
   .stats-list-total { font-family: var(--mono); font-weight: 700; color: var(--text); width: 72px; flex-shrink: 0; text-align: right; }
   .stats-list-split { flex: 1; font-size: 11px; color: var(--text-faint); }
@@ -2030,77 +2037,150 @@ async function loadLiveShows() {
   view.innerHTML = '<div class="state-msg">Laden\u2026</div>';
   try {
     const shows = await sbSelect('live_shows', 'select=*&order=name.asc');
-    const stats2026 = shows.length ? await sbSelect('show_stats', 'year=eq.2026&select=show_id,week_number,downloads,youtube_views&order=week_number.asc') : [];
+    const stats2026 = shows.length ? await sbSelect('show_stats', 'year=eq.2026&select=show_id,week_number,downloads,youtube_views,bb_views&order=week_number.asc') : [];
     window.__comparisonStats = stats2026;
     window.__comparisonShows = shows;
+    const shared = isShowsShareMode();
     view.innerHTML = `
       ${shows.length ? `
       <div class="benchmark-section" style="margin-bottom:20px;">
-        <h3>Vergelijk lopende podcasts (2026)</h3>
-        <div class="compare-toggles" id="compareToggles">
-          ${shows.map(s => `<label class="year-checkbox"><input type="checkbox" data-show="${s.id}" checked onchange="refreshComparisonChart()"> ${escapeHtml(s.name)}</label>`).join('')}
+        <div class="cmp-head">
+          <h3>Vergelijk lopende podcasts (2026)</h3>
+          ${shared ? '' : `<button class="ghost small" onclick="shareLiveShows()">\u{1F517} Overzicht delen</button>`}
         </div>
-        <div id="comparisonChartWrap">${renderComparisonChartSvg(stats2026, shows)}</div>
+        <div id="compareControls"></div>
+        <div id="comparisonChartWrap" class="show-chart-wrap"></div>
       </div>` : ''}
       <div class="live-shows-grid">
         ${shows.map(s => `
-          <div class="live-show-tile" onclick="openShow('${s.id}')">
-            <button class="live-show-delete" onclick="event.stopPropagation(); deleteLiveShow('${s.id}')">\u00d7</button>
+          <div class="live-show-tile" onclick="${shared ? `openSharedShowFromOverview('${s.id}')` : `openShow('${s.id}')`}">
+            ${shared ? '' : `<button class="live-show-delete" onclick="event.stopPropagation(); deleteLiveShow('${s.id}')">\u00d7</button>`}
             <div class="live-show-logo-lg" id="logo_${s.id}">${s.logo_url ? `<img src="${s.logo_url}" alt="">` : ''}</div>
-            <button class="live-show-logo-edit" title="Eigen afbeelding instellen" onclick="event.stopPropagation(); triggerShowLogoUpload('${s.id}')">\u{1F4F7}</button>
-            <input type="file" accept="image/*" class="hidden" id="showlogofile_${s.id}" onchange="event.stopPropagation(); handleShowLogoSelected('${s.id}')">
+            ${shared ? '' : `<button class="live-show-logo-edit" title="Eigen afbeelding instellen" onclick="event.stopPropagation(); triggerShowLogoUpload('${s.id}')">\u{1F4F7}</button>
+            <input type="file" accept="image/*" class="hidden" id="showlogofile_${s.id}" onchange="event.stopPropagation(); handleShowLogoSelected('${s.id}')">`}
             <span class="live-show-name">${escapeHtml(s.name)}</span>
           </div>
         `).join('')}
       </div>
-      <div class="add-show-row" style="margin-top:14px;">
+      ${shared ? '' : `<div class="add-show-row" style="margin-top:14px;">
         <input type="text" id="newShowName" placeholder="+ podcast toevoegen" onkeydown="if(event.key==='Enter') addLiveShow()">
         <input type="file" accept="image/*" class="hidden" id="newShowLogoFile">
         <button class="small ghost" onclick="document.getElementById('newShowLogoFile').click()" id="newShowLogoBtn">\u{1F4F7} Logo kiezen</button>
         <button class="small primary" onclick="addLiveShow()">Toevoegen</button>
-      </div>
+      </div>`}
     `;
+    if (shows.length) refreshComparisonChart();
     shows.forEach(s => { if (!s.logo_url) loadShowArtwork(s.id, s.name); });
   } catch (e) {
     view.innerHTML = `<div class="state-msg">Kon lopende podcasts niet laden (${escapeHtml(e.message)}).<br><button class="small" onclick="loadLiveShows()">Opnieuw proberen</button></div>`;
   }
 }
 const CHART_LINE_COLORS = ['#5b8def','#e0a63a','#4caf7d','#e2585a','#a97fd1','#3ab7c9','#e08a5c','#c05fd1','#8ece63','#e2c53a','#79b0e0','#d9737d'];
-
+// ---- Vergelijkingsgrafiek lopende podcasts (zelfde stijl als grafiek per podcast) ----
+function cmpState() {
+  window.__cmp = window.__cmp || { mode: 'year', monthKey: null, hidden: [] };
+  return window.__cmp;
+}
+function cmpShowColor(showId) {
+  const shows = window.__comparisonShows || [];
+  const i = Math.max(0, shows.findIndex(s => s.id === showId));
+  return CHART_LINE_COLORS[i % CHART_LINE_COLORS.length];
+}
+// Week hoort bij de maand waarin de donderdag van die ISO-week valt
+function weekMonthKey(year, week) {
+  const thu = isoWeekMonday(year, week); thu.setUTCDate(thu.getUTCDate() + 3);
+  return thu.getUTCFullYear() + '-' + String(thu.getUTCMonth()).padStart(2, '0');
+}
+function monthKeyLabel(key) {
+  const [y, m] = key.split('-').map(Number);
+  const n = MONTH_NAMES_NL[m]; return n.charAt(0).toUpperCase() + n.slice(1) + ' ' + y;
+}
+function cmpMonthKeys() {
+  return [...new Set((window.__comparisonStats || []).map(s => weekMonthKey(2026, s.week_number)))].sort();
+}
+function compareControlsHtml() {
+  const st = cmpState();
+  const shows = window.__comparisonShows || [];
+  const legend = shows.map(s => {
+    const off = st.hidden.includes(s.id);
+    return `<button type="button" class="show-legend-item${off ? ' off' : ''}" onclick="toggleCompareShow('${s.id}')"><i style="background:${off ? 'var(--text-faint)' : cmpShowColor(s.id)}"></i>${escapeHtml(s.name)}</button>`;
+  }).join('');
+  const keys = cmpMonthKeys();
+  if (!st.monthKey || !keys.includes(st.monthKey)) st.monthKey = keys[keys.length - 1] || null;
+  const idx = keys.indexOf(st.monthKey);
+  const monthNav = st.mode === 'month' && st.monthKey ? `
+    <div class="cmp-month-nav">
+      <button class="ghost small" ${idx <= 0 ? 'disabled' : ''} onclick="stepCompareMonth(-1)">← vorige maand</button>
+      <div class="stats-month-title">${monthKeyLabel(st.monthKey)}</div>
+      <button class="ghost small" ${idx >= keys.length - 1 ? 'disabled' : ''} onclick="stepCompareMonth(1)">volgende maand →</button>
+    </div>` : '';
+  return `
+    <div class="cmp-top-row">
+      <div class="type-toggle cmp-mode-toggle">
+        <button type="button" class="${st.mode === 'year' ? 'active' : ''}" onclick="setCompareMode('year')">Heel jaar</button>
+        <button type="button" class="${st.mode === 'month' ? 'active' : ''}" onclick="setCompareMode('month')">Per maand</button>
+      </div>
+    </div>
+    ${monthNav}
+    <div class="show-legend">${legend}</div>`;
+}
+function setCompareMode(mode) { cmpState().mode = mode; refreshComparisonChart(); }
+function stepCompareMonth(dir) {
+  const st = cmpState(); const keys = cmpMonthKeys();
+  const i = Math.min(keys.length - 1, Math.max(0, keys.indexOf(st.monthKey) + dir));
+  st.monthKey = keys[i]; refreshComparisonChart();
+}
+function toggleCompareShow(showId) {
+  const st = cmpState();
+  st.hidden = st.hidden.includes(showId) ? st.hidden.filter(id => id !== showId) : [...st.hidden, showId];
+  refreshComparisonChart();
+}
 function refreshComparisonChart() {
-  const checkedIds = Array.from(document.querySelectorAll('#compareToggles input:checked')).map(el => el.dataset.show);
-  const filtered = (window.__comparisonStats || []).filter(s => checkedIds.includes(s.show_id));
-  document.getElementById('comparisonChartWrap').innerHTML = renderComparisonChartSvg(filtered, window.__comparisonShows || []);
+  const st = cmpState();
+  const ctrl = document.getElementById('compareControls');
+  if (ctrl) ctrl.innerHTML = compareControlsHtml();
+  let filtered = (window.__comparisonStats || []).filter(s => !st.hidden.includes(s.show_id));
+  if (st.mode === 'month' && st.monthKey) filtered = filtered.filter(s => weekMonthKey(2026, s.week_number) === st.monthKey);
+  const wrap = document.getElementById('comparisonChartWrap');
+  if (wrap) wrap.innerHTML = renderComparisonChartSvg(filtered, window.__comparisonShows || []);
 }
 function renderComparisonChartSvg(stats, shows) {
   if (!stats.length) return '<div class="state-msg" style="padding:20px 0;">Geen cijfers om te tonen.</div>';
-  const width=640,height=220,padL=44,padR=16,padT=16,padB=28;
+  const width=640,height=220,padL=40,padR=12,padT=12,padB=26;
   const plotW=width-padL-padR, plotH=height-padT-padB;
   const byShow = {};
   stats.forEach(s => { (byShow[s.show_id]=byShow[s.show_id]||[]).push(s); });
   Object.values(byShow).forEach(arr=>arr.sort((a,b)=>a.week_number-b.week_number));
-  const combinedOf = s => (s.downloads||0)+(s.youtube_views||0);
-  const maxWeek = Math.max(...stats.map(s=>s.week_number),1);
-  const maxVal = Math.max(...stats.map(combinedOf),1);
-  const xFor = w => padL + ((w-1)/(Math.max(maxWeek-1,1)))*plotW;
+  const combinedOf = s => metricValue(s, 'totaal');
+  const minWeek = Math.min(...stats.map(s=>s.week_number));
+  const maxWeek = Math.max(...stats.map(s=>s.week_number), minWeek + 1);
+  const { max: maxVal, step } = niceAxis(Math.max(0, ...stats.map(combinedOf)));
+  const xFor = w => padL + ((w-minWeek)/(maxWeek-minWeek))*plotW;
   const yFor = v => padT+plotH-(v/maxVal)*plotH;
   const showMap = {}; (shows||[]).forEach(s=>showMap[s.id]=s);
-  const showIds = Object.keys(byShow);
-  window.__compareChartGeom = { byShow, xFor, yFor, width, height, combinedOf, showMap };
-  const lines = showIds.map((showId,i) => {
-    const arr = byShow[showId];
-    const color = CHART_LINE_COLORS[i % CHART_LINE_COLORS.length];
-    const pts = arr.map(s=>`${xFor(s.week_number)},${yFor(combinedOf(s))}`).join(' ');
-    return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2"/>${arr.map(s=>`<circle cx="${xFor(s.week_number)}" cy="${yFor(combinedOf(s))}" r="2.5" fill="${color}"/>`).join('')}`;
+  const showIds = (shows||[]).map(s => s.id).filter(id => byShow[id]);
+  window.__compareChartGeom = { byShow, showIds, xFor, yFor, width, height, combinedOf, showMap };
+  let grid = '';
+  for (let v = 0; v <= maxVal + step/2; v += step) {
+    const y = yFor(v);
+    grid += `<line x1="${padL}" y1="${y}" x2="${padL+plotW}" y2="${y}" stroke="var(--border)" stroke-width="1" opacity="${v===0?0.9:0.45}"/>`;
+    grid += `<text x="${padL-8}" y="${y+3}" text-anchor="end" font-size="9" fill="var(--text-faint)">${formatAxisNumber(v)}</text>`;
+  }
+  const span = maxWeek - minWeek + 1;
+  const xStep = span <= 14 ? 1 : (span <= 28 ? 2 : 4);
+  let xLabels = '';
+  for (let w = minWeek; w <= maxWeek; w += xStep) xLabels += `<text x="${xFor(w)}" y="${padT+plotH+16}" text-anchor="middle" font-size="9" fill="var(--text-faint)">wk ${w}</text>`;
+  const lines = showIds.map(showId => {
+    const color = cmpShowColor(showId);
+    const pts = byShow[showId].map(s => [xFor(s.week_number), yFor(combinedOf(s))]);
+    if (pts.length === 1) return `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="2.5" fill="${color}"/>`;
+    return `<path d="${smoothPath(pts, 0.3)}" fill="none" stroke="${color}" stroke-width="2" stroke-opacity="0.85" stroke-linecap="round" stroke-linejoin="round"/>`;
   }).join('');
-  const legend = showIds.map((showId,i) => `<span><i style="background:${CHART_LINE_COLORS[i % CHART_LINE_COLORS.length]}"></i>${escapeHtml(showMap[showId]?showMap[showId].name:showId)}</span>`).join('');
-  const axes = renderChartAxes({ padL, padT, plotW, plotH, maxWeek, maxVal, xFor, yFor });
   return `
     <svg viewBox="0 0 ${width} ${height}" id="compareChartSvg" class="stats-chart-svg" onmousemove="handleCompareChartHover(event)" onmouseleave="hideCompareChartHover()">
-      ${axes}${lines}
-      <g id="compareCrosshair" style="display:none;"><line id="compareCrossLine" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="var(--text-faint)" stroke-width="1"/></g>
+      ${grid}${xLabels}${lines}
+      <g id="compareCrosshair" style="display:none;"><line id="compareCrossLine" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="var(--text-faint)" stroke-width="1" opacity="0.6"/><g id="compareHoverDots"></g></g>
     </svg>
-    <div class="chart-legend">${legend}</div>
     <div id="compareChartTooltip" class="chart-tooltip hidden"></div>
   `;
 }
@@ -2109,8 +2189,7 @@ function handleCompareChartHover(evt) {
   if (!geom) return;
   const svg = document.getElementById('compareChartSvg');
   const rect = svg.getBoundingClientRect();
-  const scaleX = geom.width / rect.width;
-  const xInSvg = (evt.clientX - rect.left) * scaleX;
+  const xInSvg = (evt.clientX - rect.left) * (geom.width / rect.width);
   const allWeeks = [...new Set(Object.values(geom.byShow).flat().map(s=>s.week_number))].sort((a,b)=>a-b);
   if (!allWeeks.length) return;
   let nearestWeek = allWeeks[0], bestDist = Infinity;
@@ -2119,26 +2198,65 @@ function handleCompareChartHover(evt) {
   const line = document.getElementById('compareCrossLine');
   if (!cross || !line) return;
   cross.style.display = '';
-  line.setAttribute('x1', geom.xFor(nearestWeek)); line.setAttribute('x2', geom.xFor(nearestWeek));
+  const cx = geom.xFor(nearestWeek);
+  line.setAttribute('x1', cx); line.setAttribute('x2', cx);
+  const rows = geom.showIds.map(id => ({ id, match: geom.byShow[id].find(s => s.week_number === nearestWeek) })).filter(r => r.match)
+    .sort((a, b) => geom.combinedOf(b.match) - geom.combinedOf(a.match));
+  let html = `<div class="tt-week">wk ${nearestWeek}</div>`, dots = '';
+  rows.forEach(({ id, match }) => {
+    const color = cmpShowColor(id);
+    const name = geom.showMap[id] ? geom.showMap[id].name : id;
+    html += `<div class="tt-src">${srcDot(color)}${escapeHtml(name)} <b class="tt-num">${geom.combinedOf(match).toLocaleString('nl-NL')}</b></div>`;
+    dots += `<circle cx="${cx}" cy="${geom.yFor(geom.combinedOf(match))}" r="3" fill="${color}" stroke="var(--bg)" stroke-width="1.5"/>`;
+  });
+  document.getElementById('compareHoverDots').innerHTML = dots;
   const tooltip = document.getElementById('compareChartTooltip');
   tooltip.classList.remove('hidden');
-  let html = `<b>week ${nearestWeek}</b>`;
-  Object.keys(geom.byShow).forEach((showId, i) => {
-    const match = geom.byShow[showId].find(s => s.week_number === nearestWeek);
-    if (!match) return;
-    const name = geom.showMap[showId] ? geom.showMap[showId].name : showId;
-    const color = CHART_LINE_COLORS[i % CHART_LINE_COLORS.length];
-    html += `<br><span style="color:${color}">${escapeHtml(name)}</span>: ${geom.combinedOf(match)} <span style="color:var(--text-faint)">(Audio downloads ${match.downloads ?? 0}, YouTube ${match.youtube_views ?? 0})</span>`;
-  });
   tooltip.innerHTML = html;
-  const svgRect = svg.getBoundingClientRect();
-  const px = (geom.xFor(nearestWeek)/geom.width)*svgRect.width;
-  tooltip.style.left = Math.min(px+10, svgRect.width-220) + 'px';
+  const px = (cx/geom.width)*rect.width;
+  const tw = tooltip.offsetWidth || 200;
+  tooltip.style.left = (px + 12 + tw > rect.width ? Math.max(0, px - 12 - tw) : px + 12) + 'px';
   tooltip.style.top = '4px';
 }
 function hideCompareChartHover() {
   const cross = document.getElementById('compareCrosshair'); if (cross) cross.style.display = 'none';
   const tooltip = document.getElementById('compareChartTooltip'); if (tooltip) tooltip.classList.add('hidden');
+}
+// ---- Overzicht lopende podcasts delen (zonder projecten/to-do's) ----
+function isShowsShareMode() { return window.__shareScope === 'shows'; }
+function shareLiveShows() {
+  if (!requireOwner()) return;
+  const url = window.location.origin + window.location.pathname + '?showsshare=1';
+  renderModal(`
+    <h2>Overzicht lopende podcasts delen</h2>
+    <div class="hint">Deze link toont het overzicht van alle lopende podcasts en hun luistercijfers. Je collega kan naar elke podcast doorklikken, maar ziet geen to-do's, projecten, homepage of shownotes. Alleen-lezen.</div>
+    <div class="share-link-box">
+      <input type="text" id="shareLinkInput" value="${url}" readonly onclick="this.select()">
+      <button class="small primary" id="shareCopyBtn">Kopieer</button>
+    </div>
+    <div class="hint" style="margin-top:10px;">Let op: dit is afscherming, geen echte beveiliging. Wie de gewone URL van de tool kent, kan nog steeds alles lezen.</div>
+    <div class="modal-actions"><button class="ghost" id="modalCancel">Sluiten</button></div>
+  `);
+  document.getElementById('modalCancel').onclick = closeModal;
+  document.getElementById('shareLinkInput').select();
+  document.getElementById('shareCopyBtn').onclick = () => {
+    const input = document.getElementById('shareLinkInput');
+    input.select();
+    const btn = document.getElementById('shareCopyBtn');
+    const done = () => { btn.textContent = 'Gekopieerd!'; setTimeout(() => { btn.textContent = 'Kopieer'; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(input.value).then(done, () => document.execCommand('copy') && done());
+    else { document.execCommand('copy'); done(); }
+  };
+}
+function openSharedShowsOverview(fromHistory) {
+  ['homeView','shownotesView','detailView','showDetailView'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
+  document.getElementById('liveShowsView').classList.remove('hidden');
+  if (!fromHistory) history.pushState({ view: 'showsshared' }, '', window.location.pathname + '?showsshare=1');
+  loadLiveShows();
+}
+function openSharedShowFromOverview(showId) {
+  history.pushState({ view: 'showsshared', id: showId }, '', window.location.pathname + '?showsshare=1&s=' + encodeURIComponent(showId));
+  openShow(showId, true, true);
 }
 async function loadShowArtwork(showId, name) {
   const el = document.getElementById('logo_' + showId);
@@ -2266,6 +2384,7 @@ async function openShow(showId, fromHistory, isShared) {
 
   window.__showStatsCache = window.__showStatsCache || {};
   window.__showStatsCache[showId] = stats;
+  window.__readOnlyStats = !!isShared;
   window.__showAudioType = window.__showAudioType || {};
   window.__showAudioType[showId] = show.audio_type || 'audio';
 
@@ -2275,7 +2394,7 @@ async function openShow(showId, fromHistory, isShared) {
   view.innerHTML = `
     <div class="detail-header">
       <div class="detail-header-left">
-        ${isShared ? '' : `<button class="back-btn ghost" onclick="closeShowDetail()">\u2190 terug</button>`}
+        ${isShared ? (isShowsShareMode() ? `<button class="back-btn ghost" onclick="openSharedShowsOverview()">\u2190 alle podcasts</button>` : '') : `<button class="back-btn ghost" onclick="closeShowDetail()">\u2190 terug</button>`}
         <div>
           <div class="detail-title-row">
             <h2 class="detail-title">${escapeHtml(show.name)}</h2>
@@ -2301,14 +2420,14 @@ async function openShow(showId, fromHistory, isShared) {
       <div class="benchmark-section">
         <div class="show-legend" id="metricToggle_${showId}">${showLegendHtml(showId)}</div>
         <div id="showChartWrap_${showId}" class="show-chart-wrap">${renderShowChart(showId, stats.filter(s=>s.year===2026), window.__showAudioType[showId], getActiveMetrics(showId))}</div>
-        <div class="stats-add-row">
+        ${isShared ? '' : `<div class="stats-add-row">
           <input type="text" placeholder="jaar" id="showStatYear_${showId}" style="width:60px;" value="2026">
           <input type="text" placeholder="week" id="showStatWeek_${showId}" style="width:60px;">
           <input type="number" placeholder="Audio downloads" id="showStatDownloads_${showId}">
           <input type="number" placeholder="YouTube views" id="showStatYoutube_${showId}">
           <input type="number" placeholder="Blue Billywig views" id="showStatBb_${showId}">
           <button class="small primary" onclick="addShowStatWeek('${showId}')">Toevoegen</button>
-        </div>
+        </div>`}
         ${stats.length ? `
         <div id="statsMonthWrap_${showId}"></div>
       ` : ''}
@@ -2518,19 +2637,19 @@ function renderStatsMonthPager(showId, groupIndex) {
       <button class="ghost small" ${groupIndex <= 0 ? 'disabled' : ''} onclick="renderStatsMonthPager('${showId}', ${groupIndex-1})">volgende maand \u2192</button>
     </div>
     <div class="stats-month-summary">
-      <div class="sms-total-label">Totaal</div>
-      <div class="sms-total">${g.totalSum.toLocaleString('nl-NL')}</div>
-      <div class="sms-src">${srcDot('#f2b84b')}Audio ${g.springcastSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.springcastSum, g.totalSum)}</div>
+      <div class="sms-total-block"><div class="sms-total-label">Totaal</div>
+      <div class="sms-total">${g.totalSum.toLocaleString('nl-NL')}</div></div>
+      <div class="sms-src-row"><div class="sms-src">${srcDot('#f2b84b')}Audio ${g.springcastSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.springcastSum, g.totalSum)}</div>
       <div class="sms-src">${srcDot('#e2585a')}YouTube ${g.youtubeSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.youtubeSum, g.totalSum)}</div>
-      <div class="sms-src">${srcDot('#5b8def')}Blue Billywig ${g.bbSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.bbSum, g.totalSum)}</div>
+      <div class="sms-src">${srcDot('#5b8def')}Blue Billywig ${g.bbSum.toLocaleString('nl-NL')} \u00b7 ${pctOf(g.bbSum, g.totalSum)}</div></div>
     </div>
     <div class="stats-list">${g.weeks.map(s => `
       <div class="stats-list-row">
         <span class="stats-list-week">${s.year} \u00b7 ${escapeHtml(s.week_label || ('week '+s.week_number))}</span>
         <span class="stats-list-total">${metricValue(s,'totaal').toLocaleString('nl-NL')}</span>
         <span class="stats-list-split">${srcDot('#f2b84b')}Audio ${fmtNl(s.downloads)} \u00b7 ${srcDot('#e2585a')}YouTube ${fmtNl(s.youtube_views)} \u00b7 ${srcDot('#5b8def')}Blue Billywig ${fmtNl(s.bb_views)}</span>
-        <button class="stats-list-btn" onclick="editShowStat('${showId}','${s.id}')">\u270e</button>
-        <button class="stats-list-btn" onclick="deleteShowStat('${showId}','${s.id}')">\u00d7</button>
+        ${window.__readOnlyStats ? '' : `<button class="stats-list-btn" onclick="editShowStat('${showId}','${s.id}')">\u270e</button>
+        <button class="stats-list-btn" onclick="deleteShowStat('${showId}','${s.id}')">\u00d7</button>`}
       </div>
     `).join('')}</div>
   `;
@@ -2817,8 +2936,10 @@ async function editShowAudioType(showId, current) {
     document.getElementById('modalCancel').onclick = closeModal;
     return;
   }
+  const showRow = (await sbSelect('live_shows', 'id=eq.' + showId + '&select=name'))[0] || {};
   renderModal(`
     <h2>Podcast bewerken</h2>
+    <div class="field"><label>Naam</label><input type="text" id="showEditName" value="${escapeHtml(showRow.name || '')}"></div>
     <div class="field"><label>Type (voor de juiste benchmark-normen)</label>
       <div class="type-toggle" id="showAudioToggle">
         <button type="button" data-val="audio" class="${current==='audio'?'active':''}">Alleen audio</button>
@@ -2844,7 +2965,9 @@ async function editShowAudioType(showId, current) {
     const launchD = launchStr ? parseDutchDate(launchStr) : null;
     if (launchStr && !launchD) { alert('Launchdatum klopt niet.'); return; }
     try {
-      await sbUpdate('live_shows', 'id=eq.'+showId, { audio_type: selected });
+      const newName = document.getElementById('showEditName').value.trim();
+      if (!newName) { alert('Vul een naam in.'); return; }
+      await sbUpdate('live_shows', 'id=eq.'+showId, { audio_type: selected, name: newName });
       await sbUpdate('projects', 'id=eq.' + linkedId, { start_date: startD ? toIso(startD) : null, launch_date: launchD ? toIso(launchD) : null });
       closeModal(); openShow(showId, true);
     } catch (err) {
@@ -4601,6 +4724,7 @@ function parseRouteFromUrl() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('share')) return { view: 'shared', id: params.get('share') };
   if (params.get('showshare')) return { view: 'showshared', id: params.get('showshare') };
+  if (params.get('showsshare')) return { view: 'showsshared', id: params.get('s') || null };
   if (params.get('project')) return { view: 'project', id: params.get('project') };
   if (params.get('show')) return { view: 'show', id: params.get('show') };
   if (params.get('view') === 'shows') return { view: 'shows' };
@@ -4610,6 +4734,12 @@ function parseRouteFromUrl() {
 
 window.addEventListener('popstate', (e) => {
   const route = e.state || parseRouteFromUrl();
+  if (isShowsShareMode()) {
+    // Gedeeld overzicht: nooit buiten de lopende podcasts navigeren
+    if (route.view === 'showsshared' && route.id) openShow(route.id, true, true);
+    else openSharedShowsOverview(true);
+    return;
+  }
   if (route.view === 'project' && route.id) openProject(route.id, false, true);
   else if (route.view === 'show' && route.id) openShow(route.id, true);
   else if (route.view === 'shows') showLiveShowsView(true);
@@ -4632,6 +4762,14 @@ if (__initialRoute.view === 'shared') {
   document.getElementById('homeLink').onclick = null;
   history.replaceState({ view: 'showshared', id: __initialRoute.id }, '');
   openShow(__initialRoute.id, true, true);
+} else if (__initialRoute.view === 'showsshared') {
+  window.__shareScope = 'shows';
+  document.getElementById('newProjectBtn').style.display = 'none';
+  document.querySelector('.top-nav').style.display = 'none';
+  document.getElementById('homeLink').style.cursor = 'default';
+  document.getElementById('homeLink').onclick = null;
+  history.replaceState({ view: 'showsshared', id: __initialRoute.id }, '');
+  if (__initialRoute.id) openShow(__initialRoute.id, true, true); else openSharedShowsOverview(true);
 } else if (__initialRoute.view === 'project') {
   history.replaceState({ view: 'project', id: __initialRoute.id }, '');
   openProject(__initialRoute.id, false, true);
