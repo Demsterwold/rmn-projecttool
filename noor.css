@@ -20,3 +20,5 @@ a{color:var(--accent)}
 .modal,.modal-box{background:linear-gradient(145deg,rgba(30,40,70,.94),rgba(14,20,40,.96))!important;border:1px solid var(--border)!important;border-radius:16px;backdrop-filter:blur(20px)}
 .nd-seg button.on{color:#03201d!important;font-weight:700}
 @media(max-width:700px){header{flex-wrap:wrap;gap:8px}.header-actions{flex-wrap:wrap}.wrap{padding-left:12px!important;padding-right:12px!important}button,.top-nav-btn{min-height:40px}}
+.nd-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}
+.nd-bar i{display:block;height:100%;background:linear-gradient(90deg,#22d3c5,#4c9aff);transition:width .4s}

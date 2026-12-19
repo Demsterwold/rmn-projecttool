@@ -8,7 +8,7 @@
   const X = { id: 'team', show() { view.classList.remove('hidden'); btn.classList.add('active'); load(); }, hide() { view.classList.add('hidden'); btn.classList.remove('active'); } };
   window.__noor.register(X); btn.addEventListener('click', () => window.__noor.open(X));
   if (new URLSearchParams(location.search).get('view') === 'team') setTimeout(() => window.__noor.open(X, true), 0);
-  const S = { arch: [], showArch: false, form: false, hours: [], projs: [], okr: null, people: [], bilas: [], tasks: [], sel: null, bilaSel: null, draft: null, busy: '', text: '', err: '' };
+  const S = { arch: [], showArch: false, form: false, hours: [], projs: [], okr: null, people: [], bilas: [], tasks: [], sel: null, bilaSel: null, draft: null, busy: '', text: '', err: '', rec: null, jobId: null };
   const fd = (d) => (d ? new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   const person = () => S.people.find((p) => p.id === S.sel);
   async function load() {
@@ -20,7 +20,7 @@
       try { S.projs = await sbSelect('projects', 'select=id,name,assignee&assignee=not.is.null&order=name.asc'); } catch (e) { S.projs = []; }
       try { const o = await sbSelect('okr_snapshots', 'select=krs,items,uploaded_at&order=uploaded_at.desc&limit=1'); S.okr = o[0] || null; } catch (e) { S.okr = null; }
       if (!S.sel || !S.people.find((x) => x.id === S.sel)) S.sel = (S.people[0] || {}).id;
-      draw();
+      draw(); if (!S.jobTried) { S.jobTried = true; resumeJob(); }
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon Team en bila niet laden (' + esc(e.message) + ').</div>'; }
   }
   const taskRow = (t) => '<div class="nd-row"><button class="nd-chk" data-a="done" data-id="' + t.id + '" aria-label="Afvinken"><span></span></button><div class="nd-t"><b>' + esc(t.text) + '</b>' + (t.due_date ? '<div class="nd-s">Deadline ' + fd(t.due_date) + '</div>' : '') + '</div></div>';
@@ -66,7 +66,7 @@
     let h = '<h2 style="margin:0 0 12px;font-size:20px">Team en bila</h2><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">' + S.people.map((x) => '<button data-a="sel" data-id="' + x.id + '" class="' + (x.id === S.sel ? 'primary' : '') + '">' + esc(x.is_manager ? x.name + ' (mijn bila)' : x.name + (x.location && x.location !== 'Nederland' ? ' \u00b7 ' + x.location : '')) + '</button>').join('') + '<button data-a="tmform" class="ghost">+ Teamlid</button></div>' + manageHtml(p);
     const mine = S.bilas.filter((b) => b.person_id === p.id);
     const cur = mine.find((b) => b.id === S.bilaSel) || mine[0];
-    h += '<div class="nd-grid"><section class="nd-card" style="flex:2 1 420px"><h3>Nieuwe bila met ' + esc(p.name) + '</h3><p class="nd-s">Plak je aantekeningen (alleen werkgerichte zaken). Noor maakt er samenvatting, besluiten en acties van. Pas na Opslaan wordt iets bewaard, de ruwe tekst niet.</p><textarea id="tmText" rows="6" style="width:100%;box-sizing:border-box" placeholder="Aantekeningen of transcript\u2026">' + esc(S.text) + '</textarea><div style="margin-top:8px"><button class="primary" data-a="proc"' + (S.busy ? ' disabled' : '') + '>' + (S.busy || 'Verwerk met Noor') + '</button></div>' + (S.err ? '<p class="nd-s" style="color:#f1a5a2">' + esc(S.err) + '</p>' : '');
+    h += '<div class="nd-grid"><section class="nd-card" style="flex:2 1 420px"><h3>Nieuwe bila met ' + esc(p.name) + '</h3><p class="nd-s">Druk op REC en voer het gesprek. Noor luistert mee, maakt er samenvatting, besluiten en acties van en verwijdert de opname daarna definitief. Het transcript wordt niet bewaard.</p>' + recBlock(p) + '<p class="nd-s" style="margin-top:12px">Liever zelf tekst plakken? Dat kan ook (alleen werkgerichte zaken):</p><textarea id="tmText" rows="6" style="width:100%;box-sizing:border-box" placeholder="Aantekeningen of transcript\u2026">' + esc(S.text) + '</textarea><div style="margin-top:8px"><button class="primary" data-a="proc"' + (S.busy ? ' disabled' : '') + '>' + (S.busy || 'Verwerk met Noor') + '</button></div>' + (S.err ? '<p class="nd-s" style="color:#f1a5a2">' + esc(S.err) + '</p>' : '');
     if (S.draft) {
       const d = S.draft;
       h += '<div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px"><b>Voorstel</b><p>' + esc(d.summary) + '</p><div class="nd-s">Besluiten</div>' + list(d.decisions) + '<div class="nd-s">Notities</div>' + list(d.notes) + (mgr ? '' : '<div class="nd-s">Voor ' + esc(p.name) + '</div>' + list(d.tasks_her)) + '<div class="nd-s">Voor jou</div>' + list(d.tasks_me) + '<div class="nd-s">Voor de volgende bila</div>' + list(d.next_bila) + (mgr && d.proposals.length ? '<div class="nd-s">Kan naar het team (jij beslist)</div>' + list(d.proposals.map((x) => (x.person && x.person !== 'onbekend' ? x.person + ': ' : '') + x.text)) : '') + '<div style="margin-top:8px;display:flex;gap:8px"><button class="primary" data-a="save">Opslaan</button><button data-a="drop">Weggooien</button></div></div>';
@@ -80,6 +80,77 @@
     if (!mgr) h += hoursCard(p) + okrCard(p);
     h += '<div class="nd-grid" style="margin-top:16px">' + (mgr ? taskBlock('Voor jou (uit bila\u2019s met Elles)', 'me', p) + taskBlock('Voor de volgende bila', 'next_bila', p) : taskBlock('Voor ' + esc(p.name), 'her', p) + taskBlock('Voor jou', 'me', p) + taskBlock('Voor de volgende bila', 'next_bila', p)) + '</div>';
     view.innerHTML = h;
+  }
+
+  // ---- Opname in de bila ----
+  const fmtT = (n) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  function recBlock(p) {
+    const r = S.rec;
+    if (r && r.pid !== p.id) return '<p class="nd-s">Er loopt een opname voor een ander teamlid.</p>';
+    if (r && r.stage === 'rec') return '<div style="display:flex;align-items:center;gap:12px"><button class="primary" data-a="recstop" style="background:#e5484d">\u25A0 Stop en verwerk</button><span id="tmRecT" class="nd-s">\u25CF ' + fmtT(r.secs) + '</span></div>';
+    if (r && r.stage === 'upload') return '<p class="nd-s">Opname wordt veilig opgeslagen\u2026</p>';
+    if (r && r.stage === 'work') return '<div class="nd-s">Noor verwerkt de opname\u2026 ' + (r.progress || 0) + '%</div><div class="nd-bar"><i style="width:' + (r.progress || 0) + '%"></i></div><p class="nd-s">Je kunt dit venster open laten of later terugkomen: het voorstel blijft klaarstaan.</p>';
+    return '<button class="primary" data-a="recstart"' + (S.busy ? ' disabled' : '') + '>\u25CF REC</button>';
+  }
+  async function recStart() {
+    if (!requireOwner()) return; const p = person(); if (!p || S.rec) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      S.rec = { pid: p.id, stage: 'rec', secs: 0, stream, paths: [], final: false, mr: null };
+      S.err = ''; S.draft = null;
+      recSegment();
+      S.rec.timer = setInterval(() => { S.rec.secs++; const el = $('tmRecT'); if (el) el.textContent = '\u25CF ' + fmtT(S.rec.secs); }, 1000);
+      draw();
+    } catch (e) { S.err = 'Kon de microfoon niet gebruiken: ' + e.message; draw(); }
+  }
+  function recSegment() {
+    const r = S.rec; const chunks = [];
+    const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+    const mr = new MediaRecorder(r.stream, mime ? { mimeType: mime } : undefined); r.mr = mr;
+    mr.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    mr.onstop = async () => {
+      try { r.paths.push(await uploadAudioChunk('bila', new Blob(chunks, { type: mr.mimeType || 'audio/webm' }))); }
+      catch (e) { S.err = 'Een deel van de opname kon niet worden opgeslagen: ' + e.message; }
+      if (r.final) return recFinish();
+      recSegment();
+    };
+    mr.start();
+    clearTimeout(r.rot); r.rot = setTimeout(() => { if (mr.state === 'recording' && !r.final) mr.stop(); }, 18 * 60 * 1000);
+  }
+  function recStop() {
+    const r = S.rec; if (!r || r.stage !== 'rec') return;
+    r.final = true; r.stage = 'upload'; clearInterval(r.timer); clearTimeout(r.rot); draw();
+    if (r.mr && r.mr.state === 'recording') r.mr.stop();
+  }
+  async function recFinish() {
+    const r = S.rec; r.stream.getTracks().forEach((t) => t.stop());
+    try {
+      if (!r.paths.length) throw new Error('Geen audio opgenomen.');
+      const id = uid('bj'); S.jobId = id;
+      await sbInsert('bila_jobs', [{ id, person_id: r.pid, status: 'processing', progress: 0, audio_paths: r.paths }]);
+      const tok = await getAuthToken();
+      fetch('/.netlify/functions/noor-bila', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ job: id, person: (S.people.find((x) => x.id === r.pid) || {}).name || '' }) }).catch(() => {});
+      r.stage = 'work'; r.progress = 0; draw(); poll(id);
+    } catch (e) { S.err = 'Opname verwerken lukte niet: ' + e.message + ' (de audio blijft bewaard tot het opnieuw lukt)'; S.rec = null; draw(); }
+  }
+  async function poll(id) {
+    try {
+      const j = (await sbSelect('bila_jobs', 'id=eq.' + id + '&select=status,progress,result,error'))[0];
+      if (!j) { S.rec = null; draw(); return; }
+      if (j.status === 'ready') { S.draft = j.result; S.rec = null; S.jobId = id; draw(); return; }
+      if (j.status === 'error') { S.err = 'Noor kon de opname niet verwerken: ' + (j.error || 'onbekende fout'); S.rec = null; draw(); return; }
+      if (S.rec) { S.rec.progress = j.progress || 0; const bar = view.querySelector('.nd-bar i'); if (bar) bar.style.width = S.rec.progress + '%'; }
+    } catch (e) { /* volgende ronde opnieuw */ }
+    setTimeout(() => poll(id), 4000);
+  }
+  async function dropJob() { if (S.jobId) { try { await sbDelete('bila_jobs', 'id=eq.' + S.jobId); } catch (e) {} S.jobId = null; } }
+  async function resumeJob() {
+    try {
+      const js = await sbSelect('bila_jobs', 'select=id,person_id,status,progress,result&order=created_at.desc&limit=1'); const j = js[0]; if (!j || S.rec) return;
+      S.sel = j.person_id; S.jobId = j.id;
+      if (j.status === 'ready') { S.draft = j.result; draw(); }
+      else if (j.status === 'processing') { S.rec = { pid: j.person_id, stage: 'work', progress: j.progress || 0 }; draw(); poll(j.id); }
+    } catch (e) { /* tabel nog niet aanwezig of leeg */ }
   }
   async function process() {
     S.text = $('tmText').value; S.err = '';
@@ -100,7 +171,7 @@
       const rows = []; const add = (arr, who) => (arr || []).forEach((t) => rows.push({ id: uid('tt'), person_id: p.id, text: t, for_whom: who, bila_id: id }));
       if (!p.is_manager) add(d.tasks_her, 'her'); add(d.tasks_me, 'me'); add(d.next_bila, 'next_bila');
       if (rows.length) await sbInsert('team_tasks', rows);
-      S.draft = null; S.text = ''; S.bilaSel = id; await load();
+      S.draft = null; S.text = ''; S.bilaSel = id; await dropJob(); await load();
     } catch (e) { S.err = 'Opslaan lukte niet: ' + e.message; draw(); }
   }
   view.addEventListener('change', async (e) => {
@@ -109,7 +180,7 @@
   });
   view.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
-    if (a === 'sel') { S.sel = b.dataset.id; S.bilaSel = null; S.draft = null; S.err = ''; draw(); }
+    if (a === 'sel') { if (S.rec) { alert('Er loopt een opname. Rond die eerst af.'); return; } S.sel = b.dataset.id; S.bilaSel = null; S.draft = null; S.err = ''; draw(); }
     else if (a === 'open') { S.bilaSel = b.dataset.id; draw(); }
     else if (a === 'okrnext') { if (!requireOwner()) return; const row = { id: uid('tt'), person_id: S.sel, text: 'OKR: ' + b.dataset.t, for_whom: 'next_bila' }; try { await sbInsert('team_tasks', [row]); S.tasks.push(row); draw(); } catch (er) { alert('Toevoegen lukte niet'); } }
     else if (a === 'hdel') { if (!requireOwner()) return; try { await sbDelete('format_assignments', 'id=eq.' + b.dataset.id); S.hours = S.hours.filter((h) => h.id !== b.dataset.id); draw(); } catch (er) { alert('Verwijderen lukte niet'); } }
@@ -122,7 +193,9 @@
     else if (a === 'tmrestore') { if (!requireOwner()) return; try { await sbUpdate('team_members', 'id=eq.' + b.dataset.id, { active_to: null }); await load(); } catch (er) { alert('Terugzetten lukte niet'); } }
     else if (a === 'tmdel') { if (!requireOwner()) return; const x = S.arch.find((q) => q.id === b.dataset.id); if (!x || !confirm(x.name + ' definitief verwijderen? Alle bila\u2019s, taken en uren van deze persoon verdwijnen ook. Dit kan niet ongedaan worden gemaakt.')) return; try { await sbDelete('format_assignments', 'person_id=eq.' + x.id); await sbUpdate('projects', 'assignee=eq.' + x.id, { assignee: null }).catch(() => {}); await sbDelete('team_members', 'id=eq.' + x.id); await load(); } catch (er) { alert('Verwijderen lukte niet: ' + er.message); } }
     else if (a === 'proc') process();
-    else if (a === 'drop') { S.draft = null; draw(); }
+    else if (a === 'drop') { S.draft = null; dropJob(); draw(); }
+    else if (a === 'recstart') recStart();
+    else if (a === 'recstop') recStop();
     else if (a === 'save') save();
     else if (a === 'done') { if (!requireOwner()) return; const t = S.tasks.find((x) => x.id === b.dataset.id); t.done_at = new Date().toISOString(); draw(); try { await sbUpdate('team_tasks', 'id=eq.' + t.id, { done_at: t.done_at }); } catch (er) { t.done_at = null; draw(); } }
     else if (a === 'add') { if (!requireOwner()) return; const inp = view.querySelector('[data-new="' + b.dataset.k + '"]'); const text = inp.value.trim(); if (!text) return; const row = { id: uid('tt'), person_id: S.sel, text, for_whom: b.dataset.k }; try { await sbInsert('team_tasks', [row]); S.tasks.push(row); draw(); } catch (er) { alert('Toevoegen lukte niet'); } }
