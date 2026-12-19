@@ -6,7 +6,7 @@
   const st = { year: Math.max(2026, new Date().getFullYear()), kind: 'aud', mode: 'year', mi: new Date().getMonth(), hid: {}, undo: null, more: { a: false, r: false }, doneOpen: { a: false, r: false } };
   let DATA = null;
   const ORDER_KEY = 'noor_dash_order';
-  const WIDS = ['att', 'rem', 'chart'];
+  const WIDS = ['att', 'rem', 'okr', 'chart'];
   const order = () => { try { const o = JSON.parse(localStorage.getItem(ORDER_KEY)); if (o && o.length === WIDS.length) return o; } catch (e) {} return WIDS.slice(); };
 
   // --- opzet: titel, navigatie, container ---
@@ -83,7 +83,8 @@
         sbSelect('live_shows', 'select=id,name&order=name.asc'),
         sbSelect('show_stats', 'year=eq.' + st.year + '&select=show_id,week_number,downloads,youtube_views,bb_views&order=week_number.asc').catch(() => [])
       ]);
-      DATA = { pn: Object.fromEntries(projects.map((p) => [p.id, p.name])), steps, todos, shows, stats, doneSteps: [] };
+      let okr = null; try { okr = window.__noorOkrSummary ? await window.__noorOkrSummary() : null; } catch (e) {}
+      DATA = { okr, pn: Object.fromEntries(projects.map((p) => [p.id, p.name])), steps, todos, shows, stats, doneSteps: [] };
       draw();
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon het dashboard niet laden (' + esc(e.message) + ').<br><button class="small" onclick="showDashboard()">Opnieuw proberen</button></div>'; }
   }
@@ -156,9 +157,13 @@
     return '<div style="display:flex;flex-wrap:wrap;gap:6px 0">' + '<span class="nd-seg">' + [2025, 2026, 2027].filter((y) => y <= Math.max(2026, new Date().getFullYear())).map((y) => '<button class="' + (st.year === y ? 'on' : '') + '" data-act="year" data-v="' + y + '">' + y + '</button>').join('') + '</span>' + '<span class="nd-seg"><button class="' + (st.kind === 'aud' ? 'on' : '') + '" data-act="kind" data-v="aud">Audio</button><button class="' + (st.kind === 'vid' ? 'on' : '') + '" data-act="kind" data-v="vid">Video</button></span><span class="nd-seg"><button class="' + (st.mode === 'year' ? 'on' : '') + '" data-act="mode" data-v="year">Jaar</button><button class="' + (st.mode === 'mon' ? 'on' : '') + '" data-act="mode" data-v="mon">Maand</button></span>' + pager + '</div>' + svg + '<div class="nd-leg">' + leg + '</div><div class="nd-s">' + (st.kind === 'aud' ? 'Audio: downloads plus YouTube' : 'Video: Blue Billywig') + ' \u00b7 geselecteerde titels samen ' + nl.format(tot) + ' in deze periode</div>';
   }
 
-  const TITLES = { att: 'Eerst kijken: aandacht nodig', rem: 'Herinneringen voor jou', chart: 'Views per week' };
-  const FLEX = { att: '1 1 480px', rem: '1 1 300px', chart: '1 1 100%' };
-  function body(id) { return id === 'att' ? listHtml('a') : id === 'rem' ? listHtml('r') : chartHtml(); }
+  const TITLES = { okr: 'OKR-stand', att: 'Eerst kijken: aandacht nodig', rem: 'Herinneringen voor jou', chart: 'Views per week' };
+  const FLEX = { okr: '1 1 300px', att: '1 1 480px', rem: '1 1 300px', chart: '1 1 100%' };
+  function okrHtml() {
+    const o = DATA.okr; if (!o) return '<p class="nd-s">Nog geen OKR-bestand. <button class="nd-link" data-act="goOkr">Upload de Excel</button></p>';
+    return o.rows.map((r) => '<div style="margin:0 0 12px"><div class="nd-s">' + esc(r.label) + '</div><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:20px">' + (r.stand != null ? nl.format(r.stand) : 'Leeg') + '</b><span class="nd-s">doel ' + esc(typeof r.doel === 'number' ? nl.format(r.doel) : r.doel) + (r.pct != null ? ' \u00b7 ' + r.pct + '%' : '') + '</span></div>' + (r.pct != null ? '<div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:4px"><div style="height:6px;border-radius:99px;background:#0075ff;width:' + Math.min(100, r.pct) + '%"></div></div>' : '') + '</div>').join('') + '<div class="nd-s">Bijgewerkt ' + esc(o.when) + ' \u00b7 <button class="nd-link" data-act="goOkr">naar OKR</button></div>';
+  }
+  function body(id) { return id === 'okr' ? okrHtml() : id === 'att' ? listHtml('a') : id === 'rem' ? listHtml('r') : chartHtml(); }
   function draw() {
     const o = order();
     view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0;font-size:20px">Dashboard</h2><button class="nd-link" data-act="edit">' + (st.edit ? 'Klaar met aanpassen' : 'Indeling aanpassen') + '</button></div><div class="nd-grid">' +
@@ -195,6 +200,7 @@
       else if (a === 'mprev') st.mi = Math.max(0, st.mi - 1);
       else if (a === 'mnext') st.mi = Math.min(11, st.mi + 1);
       else if (a === 'leg') { const h = st.hid[st.kind]; const n = el.dataset.n; const i = h.indexOf(n); if (i < 0) h.push(n); else h.splice(i, 1); }
+      else if (a === 'goOkr') { const b = document.getElementById('navOkr'); if (b) b.click(); return; }
       else if (a === 'edit') st.edit = !st.edit;
       else if (a === 'mv') { const o = order(); const i = o.indexOf(id), j = i + Number(el.dataset.d); if (j >= 0 && j < o.length) { const t = o[i]; o[i] = o[j]; o[j] = t; localStorage.setItem(ORDER_KEY, JSON.stringify(o)); } }
       draw();

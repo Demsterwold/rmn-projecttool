@@ -48,6 +48,14 @@
     const last = (arr) => { let i = 11; while (i >= 0 && !arr[i]) i--; return i; };
     return { pm, vm, pl: last(pm), vl: last(vm) };
   }
+  function summarize(S) {
+    const c = compute(S);
+    const rows = S.krs.map((k) => { let stand = null; const doel = num(k.q4);
+      if (k.n === '2') stand = tot(c.vm, 9, 12); else if (k.n === '3') stand = tot(c.pm, 0, 12); else stand = num(k.stand);
+      return { label: k.label, stand, doel: typeof k.q4 === 'number' ? k.q4 : k.q4, pct: stand != null && doel ? Math.round(stand / doel * 100) : null }; });
+    return { rows, when: new Date(S.uploaded_at).toLocaleDateString('nl-NL') };
+  }
+  window.__noorOkrSummary = async function () { const r = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1'); return r[0] ? summarize(r[0]) : null; };
   async function load() {
     view.innerHTML = '<div class="state-msg">Laden\u2026</div>';
     try {
