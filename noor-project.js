@@ -47,7 +47,7 @@
   }
   // team-cache voor labels en de toewijzing
   let TEAM = [];
-  const loadTeam = () => (typeof sbSelect === 'function' ? sbSelect('team_members', 'select=id,name,is_manager&order=order_num.asc') : Promise.resolve([])).then((r) => { TEAM = r.filter((x) => !x.is_manager); }).catch(() => {});
+  const loadTeam = () => (typeof sbSelect === 'function' ? sbSelect('team_members', 'select=id,name,is_manager,active_to&order=order_num.asc') : Promise.resolve([])).then((r) => { const td = new Date().toISOString().slice(0, 10); TEAM = r.filter((x) => !x.is_manager && !(x.active_to && x.active_to <= td)); }).catch(() => {});
   let teamP = loadTeam(); const ensureTeam = () => { if (!TEAM.length) teamP = loadTeam(); return teamP; };
   window.__noorAssigneeName = (v) => v === 'me' ? 'Ik' : ((TEAM.find((x) => x.id === v) || {}).name || '');
   const lh = window.loadHome; if (typeof lh === 'function') window.loadHome = async function () { await ensureTeam(); return lh.apply(this, arguments); };
