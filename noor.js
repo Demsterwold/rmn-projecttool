@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const MON = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
   const PAL = ['#5b8def','#4caf7d','#e0a63a','#d9534f','#b89ae0','#7fd99a','#e8b169','#7fb8e8','#f4f1ea','#c77dba'];
-  const st = { kind: 'aud', mode: 'year', mi: new Date().getMonth(), hid: {}, undo: null, more: { a: false, r: false }, doneOpen: { a: false, r: false } };
+  const st = { year: Math.max(2026, new Date().getFullYear()), kind: 'aud', mode: 'year', mi: new Date().getMonth(), hid: {}, undo: null, more: { a: false, r: false }, doneOpen: { a: false, r: false } };
   let DATA = null;
   const ORDER_KEY = 'noor_dash_order';
   const WIDS = ['att', 'rem', 'chart'];
@@ -81,7 +81,7 @@
         sbSelect('project_steps', 'status=neq.done&select=id,project_id,track,step_name,due_date&order=due_date.asc.nullslast'),
         sbSelect('personal_todos', 'select=*&order=order_num.asc'),
         sbSelect('live_shows', 'select=id,name&order=name.asc'),
-        sbSelect('show_stats', 'year=eq.' + new Date().getFullYear() + '&select=show_id,week_number,downloads,youtube_views,bb_views&order=week_number.asc').catch(() => [])
+        sbSelect('show_stats', 'year=eq.' + st.year + '&select=show_id,week_number,downloads,youtube_views,bb_views&order=week_number.asc').catch(() => [])
       ]);
       DATA = { pn: Object.fromEntries(projects.map((p) => [p.id, p.name])), steps, todos, shows, stats, doneSteps: [] };
       draw();
@@ -127,7 +127,7 @@
   }
 
   // --- grafiek ---
-  function weekMonth(w) { const d = new Date(new Date().getFullYear(), 0, 4 + (w - 1) * 7); return d.getMonth(); }
+  function weekMonth(w) { const d = new Date(st.year, 0, 4 + (w - 1) * 7); return d.getMonth(); }
   function chartData() {
     const val = (r) => st.kind === 'aud' ? (Number(r.downloads) || 0) + (Number(r.youtube_views) || 0) : (Number(r.bb_views) || 0);
     const by = {};
@@ -153,7 +153,7 @@
     const leg = shows.map((s) => '<button class="' + (st.hid[key].indexOf(s.n) < 0 ? '' : 'off') + '" data-act="leg" data-n="' + esc(s.n) + '"><i style="background:' + s.c + '"></i>' + esc(s.n) + '</button>').join('');
     const tot = vis.reduce((a, s) => a + weeks.reduce((b, w) => b + (s.w[w] || 0), 0), 0);
     const pager = st.mode === 'mon' ? '<span class="nd-seg"><button data-act="mprev">\u2190</button><button class="on" style="pointer-events:none">' + MON[st.mi] + '</button><button data-act="mnext">\u2192</button></span>' : '';
-    return '<div style="display:flex;flex-wrap:wrap;gap:6px 0"><span class="nd-seg"><button class="' + (st.kind === 'aud' ? 'on' : '') + '" data-act="kind" data-v="aud">Audio</button><button class="' + (st.kind === 'vid' ? 'on' : '') + '" data-act="kind" data-v="vid">Video</button></span><span class="nd-seg"><button class="' + (st.mode === 'year' ? 'on' : '') + '" data-act="mode" data-v="year">Jaar</button><button class="' + (st.mode === 'mon' ? 'on' : '') + '" data-act="mode" data-v="mon">Maand</button></span>' + pager + '</div>' + svg + '<div class="nd-leg">' + leg + '</div><div class="nd-s">' + (st.kind === 'aud' ? 'Audio: downloads plus YouTube' : 'Video: Blue Billywig') + ' \u00b7 geselecteerde titels samen ' + nl.format(tot) + ' in deze periode</div>';
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px 0">' + '<span class="nd-seg">' + [2025, 2026, 2027].filter((y) => y <= Math.max(2026, new Date().getFullYear())).map((y) => '<button class="' + (st.year === y ? 'on' : '') + '" data-act="year" data-v="' + y + '">' + y + '</button>').join('') + '</span>' + '<span class="nd-seg"><button class="' + (st.kind === 'aud' ? 'on' : '') + '" data-act="kind" data-v="aud">Audio</button><button class="' + (st.kind === 'vid' ? 'on' : '') + '" data-act="kind" data-v="vid">Video</button></span><span class="nd-seg"><button class="' + (st.mode === 'year' ? 'on' : '') + '" data-act="mode" data-v="year">Jaar</button><button class="' + (st.mode === 'mon' ? 'on' : '') + '" data-act="mode" data-v="mon">Maand</button></span>' + pager + '</div>' + svg + '<div class="nd-leg">' + leg + '</div><div class="nd-s">' + (st.kind === 'aud' ? 'Audio: downloads plus YouTube' : 'Video: Blue Billywig') + ' \u00b7 geselecteerde titels samen ' + nl.format(tot) + ' in deze periode</div>';
   }
 
   const TITLES = { att: 'Eerst kijken: aandacht nodig', rem: 'Herinneringen voor jou', chart: 'Views per week' };
@@ -190,6 +190,7 @@
       else if (a === 'more') st.more[k] = !st.more[k];
       else if (a === 'doneTog') st.doneOpen.r = !st.doneOpen.r;
       else if (a === 'kind') st.kind = el.dataset.v;
+      else if (a === 'year') { st.year = Number(el.dataset.v); st.hid = {}; load(); return; }
       else if (a === 'mode') st.mode = el.dataset.v;
       else if (a === 'mprev') st.mi = Math.max(0, st.mi - 1);
       else if (a === 'mnext') st.mi = Math.min(11, st.mi + 1);
