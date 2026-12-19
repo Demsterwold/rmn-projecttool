@@ -8,7 +8,7 @@
   const X = { id: 'team', show() { view.classList.remove('hidden'); btn.classList.add('active'); load(); }, hide() { view.classList.add('hidden'); btn.classList.remove('active'); } };
   window.__noor.register(X); btn.addEventListener('click', () => window.__noor.open(X));
   if (new URLSearchParams(location.search).get('view') === 'team') setTimeout(() => window.__noor.open(X, true), 0);
-  const S = { people: [], bilas: [], tasks: [], sel: null, bilaSel: null, draft: null, busy: '', text: '', err: '' };
+  const S = { okr: null, people: [], bilas: [], tasks: [], sel: null, bilaSel: null, draft: null, busy: '', text: '', err: '' };
   const fd = (d) => (d ? new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   const person = () => S.people.find((p) => p.id === S.sel);
   async function load() {
@@ -16,6 +16,7 @@
     try {
       const [p, b, t] = await Promise.all([sbSelect('team_members', 'select=*&order=order_num.asc'), sbSelect('bilas', 'select=*&order=bila_date.desc'), sbSelect('team_tasks', 'select=*&order=created_at.asc')]);
       S.people = p; S.bilas = b; S.tasks = t;
+      try { const o = await sbSelect('okr_snapshots', 'select=krs,items,uploaded_at&order=uploaded_at.desc&limit=1'); S.okr = o[0] || null; } catch (e) { S.okr = null; }
       if (!S.sel || !p.find((x) => x.id === S.sel)) S.sel = (p[0] || {}).id;
       draw();
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon Team en bila niet laden (' + esc(e.message) + ').</div>'; }
@@ -26,6 +27,21 @@
     return '<section class="nd-card" style="flex:1 1 260px"><h3>' + title + '</h3>' + (list.map(taskRow).join('') || '<p class="nd-s" style="margin:4px 0">Niets open.</p>') + '<div style="display:flex;gap:6px;margin-top:8px"><input data-new="' + key + '" placeholder="Nieuwe taak\u2026" style="flex:1"><button data-a="add" data-k="' + key + '">Toevoegen</button></div></section>';
   }
   function list(arr) { return arr && arr.length ? '<ul style="margin:4px 0;padding-left:18px">' + arr.map((x) => '<li>' + esc(typeof x === 'string' ? x : x.text) + '</li>').join('') + '</ul>' : '<p class="nd-s">\u2014</p>'; }
+  function okrFor(p) {
+    if (!S.okr || !S.okr.items) return [];
+    const n = p.name.toLowerCase(), out = [];
+    S.okr.items.forEach((it) => {
+      const own = [it.wie, it.wie2].some((w) => w && String(w).toLowerCase().includes(n));
+      const lines = [it.wat, it.status, it.toelichting, it.actie].filter(Boolean).join('\n').split('\n').filter((l) => l.toLowerCase().includes(n));
+      if (own || lines.length) out.push({ sect: it.sect, kr: it.kr, wat: String(it.wat).split('\n')[0], regels: lines.length ? lines : [], status: it.status });
+    });
+    return out;
+  }
+  function okrCard(p) {
+    if (!S.okr) return '<section class="nd-card" style="margin-top:16px"><h3>Uit de OKR</h3><p class="nd-s">Nog geen OKR-bestand. Upload de Excel op de OKR-pagina, dan staan hier de punten voor ' + esc(p.name) + '.</p></section>';
+    const list = okrFor(p);
+    return '<section class="nd-card" style="margin-top:16px"><h3>Uit de OKR voor ' + esc(p.name) + ' <span class="nd-s" style="text-transform:none;letter-spacing:0">(stand van ' + fd(S.okr.uploaded_at) + ')</span></h3>' + (list.length ? list.map((i) => '<div class="nd-row"><div class="nd-t"><b>' + esc(i.wat) + '</b>' + i.regels.filter((l) => l !== i.wat).map((l) => '<div class="nd-s">' + esc(l) + '</div>').join('') + '<div class="nd-s">' + esc([i.sect, i.kr].filter(Boolean).join(' \u00b7 ')) + '</div></div><button class="nd-link" data-a="okrnext" data-t="' + esc(i.wat) + '">Naar volgende bila</button></div>').join('') : '<p class="nd-s">Geen punten in de OKR die op ' + esc(p.name) + ' staan.</p>') + '</section>';
+  }
   function draw() {
     const p = person(); if (!p) { view.innerHTML = '<div class="state-msg">Geen teamleden gevonden.</div>'; return; }
     const mgr = p.is_manager;
@@ -43,6 +59,7 @@
       if (mgr && cur.proposals && cur.proposals.length) h += '<div class="nd-s" style="margin-top:6px">Voorstellen voor het team</div>' + cur.proposals.map((x, i) => '<div class="nd-row"><div class="nd-t"><b>' + esc(x.text) + '</b></div>' + S.people.filter((q) => !q.is_manager).map((q) => '<button class="nd-link" data-a="fwd" data-b="' + cur.id + '" data-i="' + i + '" data-p="' + q.id + '">Zet door aan ' + esc(q.name) + '</button>').join('') + '</div>').join('');
       h += '</section>';
     }
+    if (!mgr) h += okrCard(p);
     h += '<div class="nd-grid" style="margin-top:16px">' + (mgr ? taskBlock('Voor jou (uit bila\u2019s met Elles)', 'me', p) + taskBlock('Voor de volgende bila', 'next_bila', p) : taskBlock('Voor ' + esc(p.name), 'her', p) + taskBlock('Voor jou', 'me', p) + taskBlock('Voor de volgende bila', 'next_bila', p)) + '</div>';
     view.innerHTML = h;
   }
@@ -72,6 +89,7 @@
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'sel') { S.sel = b.dataset.id; S.bilaSel = null; S.draft = null; S.err = ''; draw(); }
     else if (a === 'open') { S.bilaSel = b.dataset.id; draw(); }
+    else if (a === 'okrnext') { if (!requireOwner()) return; const row = { id: uid('tt'), person_id: S.sel, text: 'OKR: ' + b.dataset.t, for_whom: 'next_bila' }; try { await sbInsert('team_tasks', [row]); S.tasks.push(row); draw(); } catch (er) { alert('Toevoegen lukte niet'); } }
     else if (a === 'proc') process();
     else if (a === 'drop') { S.draft = null; draw(); }
     else if (a === 'save') save();

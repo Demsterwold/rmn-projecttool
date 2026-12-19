@@ -12,7 +12,7 @@
   .ni-box h3{margin:0 0 4px;font-size:17px}.ni-box textarea{width:100%;min-height:180px;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:12px;font:inherit;font-size:14px;resize:vertical}
   .ni-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}.ni-sub{font-size:12.5px;color:var(--text-dim)}
   .ni-sec{margin-top:12px}.ni-sec b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-dim);margin-bottom:4px}
-  .ni-sec li{margin:2px 0;font-size:14px}.ni-ask{margin-top:12px;padding:12px;border-radius:12px;background:rgba(91,141,239,.14)}
+  .ni-sec li{margin:2px 0;font-size:14px}.ni-ask{margin-top:12px;padding:12px;border-radius:12px;background:rgba(34,211,197,.10)}
   .ni-box select{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;min-height:40px;font:inherit}`;
   document.head.appendChild(css);
   const modal = document.createElement('div'); modal.id = 'noorInbox'; modal.className = 'hidden'; modal.innerHTML = '<div class="ni-box" role="dialog" aria-label="Inbox"></div>';
@@ -47,7 +47,7 @@
   function viewResult(msg) {
     const acts = (R.actions || []).map((a) => (a.who && a.who !== 'onbekend' ? a.who + ': ' : '') + a.text + (a.deadline ? ' (voor ' + a.deadline + ')' : ''));
     const pname = pid ? (projects.find((p) => p.id === pid) || {}).name : null;
-    const destSel = '<div class="ni-ask" style="background:rgba(0,117,255,.12)"><b>Waar hoort dit volgens Noor?</b><div class="ni-row"><select id="niDest"><option value="project"' + (dest === 'project' ? ' selected' : '') + '>Project (lopend of nieuw)</option><option value="bila"' + (dest === 'bila' ? ' selected' : '') + '>Bila</option><option value="okr"' + (dest === 'okr' ? ' selected' : '') + '>OKR</option></select>' +
+    const destSel = '<div class="ni-ask" style="background:rgba(34,211,197,.10)"><b>Waar hoort dit volgens Noor?</b><div class="ni-row"><select id="niDest"><option value="project"' + (dest === 'project' ? ' selected' : '') + '>Project (lopend of nieuw)</option><option value="bila"' + (dest === 'bila' ? ' selected' : '') + '>Bila</option><option value="okr"' + (dest === 'okr' ? ' selected' : '') + '>OKR</option></select>' +
       ((dest === 'bila' || extraBila) ? '<select id="niBilaP"><option value="">Met wie?</option>' + people.map((p) => '<option value="' + p.id + '"' + (p.id === bilaP ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>' : '') +
       (dest === 'okr' ? '<select id="niKr"><option value="">Welke KR?</option>' + ['KR1', 'KR2', 'KR3'].map((k) => '<option' + (k === krSel ? ' selected' : '') + '>' + k + '</option>').join('') + '</select>' : '') + '</div>' +
       (dest !== 'bila' && people.length ? '<label class="ni-sub" style="display:block;margin-top:6px"><input type="checkbox" id="niXb"' + (extraBila ? ' checked' : '') + '> Ook meenemen in een bila' + (R.also_bila ? ' met ' + esc(R.also_bila) : '') + '</label>' : '') +

@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const MON = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
-  const PAL = ['#5b8def','#4caf7d','#e0a63a','#d9534f','#b89ae0','#7fd99a','#e8b169','#7fb8e8','#f4f1ea','#c77dba'];
+  const PAL = ['#22d3c5', '#8b7cf6', '#f5a524', '#4c9aff', '#ef6f6c', '#7bd88f', '#e879b9', '#d6c9a8', '#2aa198', '#f08a4b'];
   const st = { year: Math.max(2026, new Date().getFullYear()), kind: 'aud', mode: 'year', mi: new Date().getMonth(), hid: {}, undo: null, more: { a: false, r: false }, doneOpen: { a: false, r: false } };
   let DATA = null;
   const ORDER_KEY = 'noor_dash_order';
@@ -34,11 +34,11 @@
   .nd-pill{flex:none;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--panel-hover);color:var(--text)}
   .nd-pill.late{background:rgba(217,83,79,.2);color:#f1a5a2}
   .nd-link{background:none;border:0;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;padding:6px 0;min-height:36px}
-  .nd-undo{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin-bottom:8px;border-radius:10px;background:rgba(91,141,239,.15);font-size:13px}
+  .nd-undo{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin-bottom:8px;border-radius:10px;background:rgba(34,211,197,.14);font-size:13px}
   .nd-done{text-decoration:line-through;color:var(--text-dim)}
   .nd-seg{display:inline-flex;gap:4px;margin-right:8px}
   .nd-seg button{padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
-  .nd-seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .nd-seg button.on{background:var(--accent);border-color:var(--accent);color:#03201d}
   .nd-leg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
   .nd-leg button{padding:2px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:11.5px;cursor:pointer;min-height:28px}
   .nd-leg button.off{opacity:.45}
@@ -147,7 +147,7 @@
     let max = 1; vis.forEach((s) => weeks.forEach((w) => { if ((s.w[w] || 0) > max) max = s.w[w]; }));
     const W = 900, H = 260, L = 46, B = 24, T = 10, R = 10; const x = (i) => L + (weeks.length > 1 ? i * (W - L - R) / (weeks.length - 1) : 0); const y = (v) => T + (H - T - B) * (1 - v / max);
     let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" role="img" aria-label="Views per week">';
-    for (let g = 0; g <= 4; g++) { const v = max * g / 4; svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#2b2f38"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="#8b8f99">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>'; }
+    for (let g = 0; g <= 4; g++) { const v = max * g / 4; svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#1d2842"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="#8b8f99">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>'; }
     weeks.forEach((w, i) => { if (weeks.length <= 12 || i % 4 === 0) svg += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#8b8f99">wk ' + w + '</text>'; });
     vis.forEach((s) => { const pts = weeks.filter((w) => s.w[w] != null).map((w) => x(weeks.indexOf(w)) + ',' + y(s.w[w])); if (pts.length) svg += '<polyline fill="none" stroke="' + s.c + '" stroke-width="2.2" points="' + pts.join(' ') + '"/>'; });
     svg += '</svg>';
@@ -161,7 +161,7 @@
   const FLEX = { okr: '1 1 300px', att: '1 1 480px', rem: '1 1 300px', chart: '1 1 100%' };
   function okrHtml() {
     const o = DATA.okr; if (!o) return '<p class="nd-s">Nog geen OKR-bestand. <button class="nd-link" data-act="goOkr">Upload de Excel</button></p>';
-    return o.rows.map((r) => '<div style="margin:0 0 12px"><div class="nd-s">' + esc(r.label) + '</div><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:20px">' + (r.stand != null ? nl.format(r.stand) : 'Leeg') + '</b><span class="nd-s">doel ' + esc(typeof r.doel === 'number' ? nl.format(r.doel) : r.doel) + (r.pct != null ? ' \u00b7 ' + r.pct + '%' : '') + '</span></div>' + (r.pct != null ? '<div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:4px"><div style="height:6px;border-radius:99px;background:#0075ff;width:' + Math.min(100, r.pct) + '%"></div></div>' : '') + '</div>').join('') + '<div class="nd-s">Bijgewerkt ' + esc(o.when) + ' \u00b7 <button class="nd-link" data-act="goOkr">naar OKR</button></div>';
+    return o.rows.map((r) => '<div style="margin:0 0 12px"><div class="nd-s">' + esc(r.label) + '</div><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:20px">' + (r.stand != null ? nl.format(r.stand) : 'Leeg') + '</b><span class="nd-s">doel ' + esc(typeof r.doel === 'number' ? nl.format(r.doel) : r.doel) + (r.pct != null ? ' \u00b7 ' + r.pct + '%' : '') + '</span></div>' + (r.pct != null ? '<div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:4px"><div style="height:6px;border-radius:99px;background:#22d3c5;width:' + Math.min(100, r.pct) + '%"></div></div>' : '') + '</div>').join('') + '<div class="nd-s">Bijgewerkt ' + esc(o.when) + ' \u00b7 <button class="nd-link" data-act="goOkr">naar OKR</button></div>';
   }
   function body(id) { return id === 'okr' ? okrHtml() : id === 'att' ? listHtml('a') : id === 'rem' ? listHtml('r') : chartHtml(); }
   function draw() {

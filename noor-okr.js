@@ -38,7 +38,10 @@
     // uren per format
     const fr = rowsOf(wb, /^AV formats/i); const formats = []; let br = '';
     fr.slice(1).forEach((r) => { if (r[0] && !/totaal|evergreen\s*$/i.test(String(r[0]))) br = String(r[0]).trim(); if (r[2] && r[5] != null && typeof r[5] === 'number') formats.push({ brand: br, type: r[1], format: String(r[2]).trim(), hours: r[3], perWeek: r[4], total: r[5] }); });
-    return { objective, krs, podcast, video, formats };
+    // actielijst: per rij wat, KR, wie, status, actiepunt
+    const items = []; const wi = r1.findIndex((r) => String(r[0] || '').trim() === 'Wat'); let sect = '';
+    if (wi >= 0) r1.slice(wi + 1).forEach((r) => { const a = String(r[0] || '').trim(); if (!a) return; if (!r[1] && !r[2] && !r[3] && !r[10] && !r[8] && a.length < 30) { sect = a; return; } items.push({ sect, wat: a, kr: r[1] || null, wie: r[2] || null, status: r[3] || null, toelichting: r[8] || null, actie: r[10] || null, wie2: r[11] || null }); });
+    return { objective, krs, podcast, video, formats, items };
   }
   const tot = (a, from, to) => a.slice(from, to).reduce((s, v) => s + (v || 0), 0);
   function compute(S) {
@@ -76,7 +79,7 @@
         else if (k.n === '3') { stand = tot(c.pm, 0, 12); note = 'Jan t/m ' + MONTHS[c.pl] + ' (alle platforms, cumulatief)'; }
         else { stand = num(k.stand); note = stand == null ? 'Stand is niet ingevuld in de Excel' : ''; }
         const p = stand != null && doel ? Math.round(stand / doel * 100) : null;
-        h += '<section class="nd-card" style="flex:1 1 300px"><div class="nd-s">' + esc(k.label) + '</div><div style="font-size:26px;font-weight:700;margin:6px 0">' + (stand != null ? nl.format(stand) : 'Leeg') + '</div><div class="nd-s">Doel Q4: ' + esc(typeof k.q4 === 'number' ? nl.format(k.q4) : k.q4) + (k.goal != null ? ' \u00b7 einddoel ' + esc(typeof k.goal === 'number' ? nl.format(k.goal) : k.goal) : '') + '</div>' + (p != null ? '<div style="height:8px;border-radius:99px;background:rgba(255,255,255,.1);margin:10px 0"><div style="height:8px;border-radius:99px;background:#0075ff;width:' + Math.min(100, p) + '%"></div></div><div class="nd-s">' + p + '% van het Q4-doel</div>' : '') + (note ? '<div class="nd-s" style="margin-top:6px">' + esc(note) + '</div>' : '') + '</section>';
+        h += '<section class="nd-card" style="flex:1 1 300px"><div class="nd-s">' + esc(k.label) + '</div><div style="font-size:26px;font-weight:700;margin:6px 0">' + (stand != null ? nl.format(stand) : 'Leeg') + '</div><div class="nd-s">Doel Q4: ' + esc(typeof k.q4 === 'number' ? nl.format(k.q4) : k.q4) + (k.goal != null ? ' \u00b7 einddoel ' + esc(typeof k.goal === 'number' ? nl.format(k.goal) : k.goal) : '') + '</div>' + (p != null ? '<div style="height:8px;border-radius:99px;background:rgba(255,255,255,.1);margin:10px 0"><div style="height:8px;border-radius:99px;background:#22d3c5;width:' + Math.min(100, p) + '%"></div></div><div class="nd-s">' + p + '% van het Q4-doel</div>' : '') + (note ? '<div class="nd-s" style="margin-top:6px">' + esc(note) + '</div>' : '') + '</section>';
       });
       h += '</div><div class="nd-card" style="margin-top:14px"><h3>Controle door Noor</h3><ul style="margin:0;padding-left:18px;font-size:14px"><li>KR2 en KR3 reken ik uit de tabbladen met bereik. Controleer of dat de bedoeling is: KR3 is hier een cumulatief doel over Q4, KR2 het bereik in Q4.</li><li>Sinds september telt YouTube vanaf 0 seconden, daarvoor vanaf 30 seconden. Vergelijk maanden voor en na september daarom voorzichtig.</li><li>Waarden zijn gelezen uit de Excel. Ontbreekt er iets, dan staat het hier leeg en vul ik het niet aan.</li></ul></div>';
       if (S.formats && S.formats.length) { const wk = S.formats.reduce((s, f) => s + (f.total || 0), 0); h += '<div class="nd-card" style="margin-top:14px"><h3>Productietijd per week per format</h3><div class="nd-s">Totaal ongeveer ' + (Math.round(wk * 10) / 10) + ' uur per week</div>' + S.formats.map((f) => '<div class="nd-row"><div class="nd-t"><b>' + esc(f.format) + '</b><div class="nd-s">' + esc(f.brand) + ' \u00b7 ' + esc(f.type) + '</div></div><span class="nd-pill">' + f.total + ' u</span></div>').join('') + '</div>'; }
@@ -95,7 +98,7 @@
       const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
       const S = parse(wb);
       if (!S.krs.length && !S.podcast.length && !S.video.length) throw new Error('Ik herken de indeling van deze Excel niet');
-      await sbInsert('okr_snapshots', [{ id: uid('okr'), filename: file.name, objective: S.objective, krs: S.krs, podcast: S.podcast, video: S.video, formats: S.formats }]);
+      await sbInsert('okr_snapshots', [{ id: uid('okr'), filename: file.name, objective: S.objective, krs: S.krs, podcast: S.podcast, video: S.video, formats: S.formats, items: S.items }]);
       window.__noorVideoCache = null;
       load();
     } catch (e) { const b = $('okrBusy'); if (b) b.textContent = 'Dat lukte niet: ' + e.message; }
