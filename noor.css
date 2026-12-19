@@ -1,0 +1,16 @@
+/* Noor: donkerblauwe glasstijl (uit het ontwerp). Overschrijft alleen kleuren en vormen. */
+:root{--bg:#070d27;--panel:rgba(22,38,104,.42);--panel-hover:rgba(40,64,150,.5);--border:rgba(130,160,255,.18);--text:#eaf0ff;--text-dim:#9aa7d1;--text-faint:#6a77a6;--accent:#0075ff;--radius:16px;--glass:linear-gradient(160deg,rgba(26,44,120,.55),rgba(9,16,52,.78))}
+html,body{background:radial-gradient(900px 520px at 85% -8%,rgba(0,117,255,.30),transparent 60%),radial-gradient(760px 480px at -5% 12%,rgba(120,70,255,.18),transparent 60%),linear-gradient(180deg,#0a1233,#050a1f) fixed!important;color:var(--text)}
+header h1{letter-spacing:-.01em}
+.top-nav{position:sticky;top:0;z-index:50;background:rgba(7,13,39,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.top-nav-btn.active{color:#fff;border-bottom-color:var(--accent)}
+.nd-card,.misc-tasks-panel,.home-sidebar,.live-show-tile,.track-col,.cal-wrap,.timeline,.meeting-note,.project-card,.stats-card,.ni-box{background:var(--glass)!important;border:1px solid var(--border)!important;border-radius:20px!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ni-box{background:#0c1640!important}
+button.primary,.primary{background:linear-gradient(180deg,#1a86ff,#0075ff)!important;border-color:#0075ff!important;color:#fff!important;border-radius:12px}
+button.ghost,button.small{border-radius:10px}
+input,textarea,select{background:rgba(5,10,31,.6)!important;color:var(--text)!important;border-color:var(--border)!important;border-radius:10px}
+a{color:#6ea8ff}
+.tl-bar{opacity:.7}
+.tl-marker{opacity:.9}
+.modal,.modal-box{background:#0c1640!important;border:1px solid var(--border)!important;border-radius:18px}
+@media(max-width:700px){header{flex-wrap:wrap;gap:8px}.header-actions{flex-wrap:wrap}.wrap{padding-left:12px!important;padding-right:12px!important}button,.top-nav-btn{min-height:40px}}
