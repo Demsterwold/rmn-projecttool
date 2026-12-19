@@ -35,7 +35,7 @@
     const text = $('niText').value; if (text.trim().length < 20) { viewInput(text, 'Plak eerst een tekst.'); return; }
     box.innerHTML = '<h3>Inbox</h3><div class="state-msg">Noor leest\u2026</div>';
     try {
-      projects = await sbSelect('projects', 'select=id,name,type&order=name.asc'); try { people = await sbSelect('team_members', 'select=id,name,is_manager&order=order_num.asc'); } catch (e) { people = []; }
+      projects = await sbSelect('projects', 'select=id,name,type&order=name.asc'); try { people = (await sbSelect('team_members', 'select=id,name,is_manager,active_to&order=order_num.asc')).filter((x) => !(x.active_to && x.active_to <= new Date().toISOString().slice(0, 10))); } catch (e) { people = []; }
       const tok = await getAuthToken();
       const res = await fetch('/.netlify/functions/noor-inbox', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ text, projects: projects.map((p) => ({ id: p.id, name: p.name })) }) });
       const d = await res.json(); if (!res.ok) throw new Error(d.error || 'Mislukt');

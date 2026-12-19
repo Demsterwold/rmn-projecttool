@@ -64,7 +64,7 @@
     try {
       const rows = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1');
       let notes = []; try { notes = await sbSelect('okr_notes', 'select=*&order=created_at.desc&limit=8'); } catch (e) {}
-      try { A.people = (await sbSelect('team_members', 'select=id,name,is_manager&order=order_num.asc')).filter((p) => !p.is_manager); A.list = await sbSelect('format_assignments', 'select=*&order=created_at.asc'); } catch (e) { A.people = []; A.list = []; }
+      try { const td = new Date().toISOString().slice(0, 10); A.people = [{ id: 'me', name: 'Ik', capacity: 36 }].concat((await sbSelect('team_members', 'select=id,name,is_manager,capacity,active_to&order=order_num.asc')).filter((p) => !p.is_manager && !(p.active_to && p.active_to <= td))); A.list = await sbSelect('format_assignments', 'select=*&order=created_at.asc'); } catch (e) { A.people = []; A.list = []; }
       draw(rows[0] || null, notes);
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon OKR niet laden (' + esc(e.message) + ').</div>'; }
   }
@@ -79,7 +79,7 @@
   function perPerson() {
     if (!A.list.length) return '';
     const m = {}; A.list.forEach((x) => { m[x.person_id] = (m[x.person_id] || 0) + Number(x.hours || 0); });
-    return '<div class="nd-s" style="margin:8px 0">Per persoon: ' + A.people.filter((p) => m[p.id] != null).map((p) => esc(p.name) + ' ' + (Math.round(m[p.id] * 10) / 10) + ' u').join(' \u00b7 ') + '</div>';
+    return '<div style="margin:8px 0 12px">' + A.people.filter((p) => m[p.id] != null).map((p) => { const cap = Number(p.capacity) || 36, tt = Math.round(m[p.id] * 10) / 10, pc = Math.round(tt / cap * 100), over = tt > cap; return '<div style="margin:6px 0"><div class="nd-s" style="display:flex;justify-content:space-between"><span>' + esc(p.name) + '</span><span>' + tt + ' van ' + cap + ' u \u00b7 ' + pc + '%' + (over ? ' (te veel)' : '') + '</span></div><div style="height:6px;border-radius:99px;background:rgba(255,255,255,.10)"><div style="height:6px;border-radius:99px;background:' + (over ? '#f5a524' : 'linear-gradient(90deg,#22d3c5,#4c9aff)') + ';width:' + Math.min(100, pc) + '%"></div></div></div>'; }).join('') + '</div>';
   }
   function draw(S, notes) {
     let h = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0;font-size:20px">OKR</h2><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>';
