@@ -10,7 +10,7 @@
   const CFG = [
     { view: 'teamView', items: (v) => [...v.querySelectorAll('.nd-card')], full: true },
     { view: 'okrView', items: (v) => [...v.querySelectorAll('.nd-card')], full: true },
-    { view: 'homeView', items: (v) => [...v.querySelectorAll('.home-main > div')], full: false }
+    { view: 'homeView', items: (v) => [...v.querySelectorAll('.home-main > div')].filter((d) => d.id !== 'homeCalWrap' && !d.querySelector('#homeCal')), full: false }
   ];
   function load(c) { try { return JSON.parse(localStorage.getItem(PFX + c.view)) || []; } catch (e) { return []; } }
   function apply(c, v) {
