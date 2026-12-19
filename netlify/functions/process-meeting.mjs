@@ -29,8 +29,10 @@ async function setProgress(noteId, pct) {
   try { await sbAdmin('PATCH', 'meeting_notes?id=eq.' + noteId, { progress: Math.min(99, Math.max(0, Math.round(pct))) }); } catch (e) {}
 }
 
-async function transcribeOneFile(audioUrl) {
-  const audioRes = await fetch(audioUrl);
+async function transcribeOneFile(path) {
+  // Bucket "meeting-audio" is privé: ophalen met de geheime sleutel, niet via een publieke link.
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const audioRes = await fetch(`${SUPABASE_URL}/storage/v1/object/meeting-audio/${path}`, { headers: { apikey: key, Authorization: 'Bearer ' + key } });
   if (!audioRes.ok) throw new Error('Kon audio niet ophalen (' + audioRes.status + ')');
   const audioBlob = await audioRes.blob();
 
@@ -66,8 +68,7 @@ export default async (req) => {
     await setProgress(noteId, 5);
     let done = 0;
     const transcriptParts = await Promise.all(paths.map((path, i) => {
-      const audioUrl = `${SUPABASE_URL}/storage/v1/object/public/meeting-audio/${path}`;
-      return transcribeOneFile(audioUrl).then(text => {
+      return transcribeOneFile(path).then(text => {
         done++;
         setProgress(noteId, 5 + (done / paths.length) * 55);
         return { i, text };
@@ -80,7 +81,7 @@ export default async (req) => {
     // 2. Taken + samenvatting
     const projects = await sbAdmin('GET', 'projects?select=id,name,type');
     const projectList = (projects || []).map(p => `- ${p.id}: ${p.name}`).join('\n');
-    const prompt = `Je krijgt het transcript van een werkmeeting (Nederlands). Maak er twee dingen van: (1) een korte samenvatting van wat er besproken is, (2) concrete, uitvoerbare actiepunten/taken.
+    const prompt = `Je krijgt het transcript van een werkmeeting (Nederlands). Maak er drie dingen van: (1) een korte, feitelijke samenvatting van wat er besproken is, (2) de besluiten die genomen zijn, (3) concrete, uitvoerbare actiepunten/taken. Blijf feitelijk en projectgericht: laat persoonlijke of privé-opmerkingen weg.
 
 Beschikbare projecten:
 ${projectList}
@@ -88,9 +89,9 @@ ${projectList}
 Het huidige project waar deze meeting bij is opgenomen is: ${projectId}. Gebruik dat als project_id, tenzij de taak duidelijk over een ander project uit de lijst gaat.
 
 Geef ALLEEN geldige JSON terug, in dit exacte formaat, zonder uitleg ervoor of erna:
-{"summary": "3-6 zinnen die samenvatten wat er besproken is, in doorlopende tekst", "tasks": [{"text": "korte, concrete taakomschrijving", "project_id": "het bijbehorende project-id uit de lijst", "track": "productie|marketing|distributie|algemeen|taken", "selected": true}]}
+{"summary": "3-6 zinnen die samenvatten wat er besproken is, in doorlopende tekst", "decisions": ["kort besluit"], "tasks": [{"text": "korte, concrete taakomschrijving", "project_id": "het bijbehorende project-id uit de lijst", "track": "productie|marketing|distributie|algemeen|taken", "selected": true}]}
 
-Als er geen duidelijke taken in het transcript staan, geef dan een leeg "tasks"-lijstje, maar wel altijd een samenvatting.
+Als er geen duidelijke taken of besluiten in het transcript staan, geef dan een lege lijst, maar wel altijd een samenvatting.
 
 Transcript:
 """
@@ -110,10 +111,25 @@ ${transcript}
     let parsed;
     try { parsed = JSON.parse(cleaned); } catch (e) { parsed = { tasks: [] }; }
 
-    // 3. Resultaat wegschrijven
+    // 3. Resultaat wegschrijven: alleen samenvatting, besluiten en actiepunten. Het transcript wordt NIET bewaard.
+    if (!parsed.summary) throw new Error('Geen samenvatting gemaakt; audio blijft bewaard zodat opnieuw verwerken kan.');
+    const decisions = Array.isArray(parsed.decisions) ? parsed.decisions.filter(Boolean) : [];
+    const summaryText = parsed.summary + (decisions.length ? '\n\nBesluiten:\n' + decisions.map(d => '- ' + d).join('\n') : '');
     await sbAdmin('PATCH', 'meeting_notes?id=eq.' + noteId, {
-      transcript, proposed_tasks: parsed.tasks || [], summary: parsed.summary || null, status: 'ready', progress: 100
+      transcript: null, proposed_tasks: parsed.tasks || [], summary: summaryText, status: 'ready', progress: 100
     });
+
+    // 4. Audio definitief verwijderen uit de opslag (pas NA het succesvol opslaan van de samenvatting).
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const results = await Promise.all(paths.map(path =>
+      fetch(`${SUPABASE_URL}/storage/v1/object/meeting-audio/${path}`, { method: 'DELETE', headers: { apikey: key, Authorization: 'Bearer ' + key } })
+        .then(r => r.ok).catch(() => false)
+    ));
+    if (results.every(Boolean)) {
+      await sbAdmin('PATCH', 'meeting_notes?id=eq.' + noteId, { audio_paths: [], audio_path: null });
+    } else {
+      console.error('process-meeting: niet alle audiobestanden konden worden verwijderd voor opname', noteId);
+    }
   } catch (err) {
     console.error('process-meeting error:', err);
     if (noteId) {
