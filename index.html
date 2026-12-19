@@ -560,7 +560,7 @@
   <div id="detailView" class="hidden"></div>
   <div id="showDetailView" class="hidden"></div>
 </div>
-<div class="build-tag">Noor fase 8 · 2026-12-19</div>
+<div class="build-tag">Noor fase 9 · 2026-12-19</div>
 <div id="modalRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -2076,7 +2076,7 @@ async function loadLiveShows() {
     view.innerHTML = `<div class="state-msg">Kon lopende podcasts niet laden (${escapeHtml(e.message)}).<br><button class="small" onclick="loadLiveShows()">Opnieuw proberen</button></div>`;
   }
 }
-const CHART_LINE_COLORS = ['#5b8def','#e0a63a','#4caf7d','#e2585a','#a97fd1','#3ab7c9','#e08a5c','#c05fd1','#8ece63','#e2c53a','#79b0e0','#d9737d'];
+const CHART_LINE_COLORS = ['#22d3c5', '#8b7cf6', '#f5a524', '#4c9aff', '#ef6f6c', '#7bd88f', '#e879b9', '#d6c9a8', '#2aa198', '#f08a4b', '#6dd3f0', '#c8b6ff'];
 function cmpYear() { return window.__noorYear || Math.max(2026, new Date().getFullYear()); }
 // ---- Vergelijkingsgrafiek lopende podcasts (zelfde stijl als grafiek per podcast) ----
 function cmpState() {
