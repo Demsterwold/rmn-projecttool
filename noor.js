@@ -103,7 +103,7 @@
     return DATA.todos.filter((t) => {
       const isDone = !!t.done_at; if (done) return isDone;
       return !isDone && !(t.snooze_until && new Date(t.snooze_until) > now);
-    }).map((t) => ({ id: t.id, t: t.text, s: (t.category && t.category !== 'overig') ? t.category : '' }));
+    }).map((t) => ({ id: t.id, t: t.text, s: '' }));
   }
   function rowHtml(kind, it) {
     const later = kind === 'r' ? '<button class="nd-link" data-act="later" data-id="' + it.id + '">Morgen weer</button>' : '<span class="nd-pill' + (it.late ? ' late' : '') + '">' + esc(it.pill) + '</span>';

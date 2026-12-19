@@ -64,8 +64,22 @@
     try {
       const rows = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1');
       let notes = []; try { notes = await sbSelect('okr_notes', 'select=*&order=created_at.desc&limit=8'); } catch (e) {}
+      try { A.people = (await sbSelect('team_members', 'select=id,name,is_manager&order=order_num.asc')).filter((p) => !p.is_manager); A.list = await sbSelect('format_assignments', 'select=*&order=created_at.asc'); } catch (e) { A.people = []; A.list = []; }
       draw(rows[0] || null, notes);
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon OKR niet laden (' + esc(e.message) + ').</div>'; }
+  }
+  const A = { people: [], list: [], add: null };
+  const fkey = (f) => (f.brand || '') + '|' + f.format;
+  function fmtRow(f) {
+    const k = fkey(f), mine = A.list.filter((x) => x.format_key === k); const nm = (id) => (A.people.find((p) => p.id === id) || {}).name || '?';
+    const chips = mine.map((x) => '<span class="nd-pill" style="margin-right:4px">' + esc(nm(x.person_id)) + ' ' + Number(x.hours) + ' u <a href="#" data-fx="del" data-id="' + x.id + '" style="color:inherit;text-decoration:none">\u00d7</a></span>').join('');
+    const form = A.add === k ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0"><select id="faP">' + A.people.map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select><input id="faH" type="number" step="0.5" min="0" value="' + f.total + '" style="width:80px"><button data-fx="save" data-k="' + esc(k) + '" data-l="' + esc(f.format) + '">Opslaan</button><button class="ghost" data-fx="cancel">Annuleren</button></div>' : '';
+    return '<div class="nd-row" style="flex-wrap:wrap"><div class="nd-t"><b>' + esc(f.format) + '</b><div class="nd-s">' + esc(f.brand) + ' \u00b7 ' + esc(f.type) + '</div>' + chips + (A.add === k ? '' : '<button class="nd-link" data-fx="add" data-k="' + esc(k) + '">+ persoon</button>') + form + '</div><span class="nd-pill">' + f.total + ' u</span></div>';
+  }
+  function perPerson() {
+    if (!A.list.length) return '';
+    const m = {}; A.list.forEach((x) => { m[x.person_id] = (m[x.person_id] || 0) + Number(x.hours || 0); });
+    return '<div class="nd-s" style="margin:8px 0">Per persoon: ' + A.people.filter((p) => m[p.id] != null).map((p) => esc(p.name) + ' ' + (Math.round(m[p.id] * 10) / 10) + ' u').join(' \u00b7 ') + '</div>';
   }
   function draw(S, notes) {
     let h = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0;font-size:20px">OKR</h2><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>';
@@ -82,10 +96,15 @@
         h += '<section class="nd-card" style="flex:1 1 300px"><div class="nd-s">' + esc(k.label) + '</div><div style="font-size:26px;font-weight:700;margin:6px 0">' + (stand != null ? nl.format(stand) : 'Leeg') + '</div><div class="nd-s">Doel Q4: ' + esc(typeof k.q4 === 'number' ? nl.format(k.q4) : k.q4) + (k.goal != null ? ' \u00b7 einddoel ' + esc(typeof k.goal === 'number' ? nl.format(k.goal) : k.goal) : '') + '</div>' + (p != null ? '<div style="height:8px;border-radius:99px;background:rgba(255,255,255,.1);margin:10px 0"><div style="height:8px;border-radius:99px;background:#22d3c5;width:' + Math.min(100, p) + '%"></div></div><div class="nd-s">' + p + '% van het Q4-doel</div>' : '') + (note ? '<div class="nd-s" style="margin-top:6px">' + esc(note) + '</div>' : '') + '</section>';
       });
       h += '</div><div class="nd-card" style="margin-top:14px"><h3>Controle door Noor</h3><ul style="margin:0;padding-left:18px;font-size:14px"><li>KR2 en KR3 reken ik uit de tabbladen met bereik. Controleer of dat de bedoeling is: KR3 is hier een cumulatief doel over Q4, KR2 het bereik in Q4.</li><li>Sinds september telt YouTube vanaf 0 seconden, daarvoor vanaf 30 seconden. Vergelijk maanden voor en na september daarom voorzichtig.</li><li>Waarden zijn gelezen uit de Excel. Ontbreekt er iets, dan staat het hier leeg en vul ik het niet aan.</li></ul></div>';
-      if (S.formats && S.formats.length) { const wk = S.formats.reduce((s, f) => s + (f.total || 0), 0); h += '<div class="nd-card" style="margin-top:14px"><h3>Productietijd per week per format</h3><div class="nd-s">Totaal ongeveer ' + (Math.round(wk * 10) / 10) + ' uur per week</div>' + S.formats.map((f) => '<div class="nd-row"><div class="nd-t"><b>' + esc(f.format) + '</b><div class="nd-s">' + esc(f.brand) + ' \u00b7 ' + esc(f.type) + '</div></div><span class="nd-pill">' + f.total + ' u</span></div>').join('') + '</div>'; }
+      if (S.formats && S.formats.length) { const wk = S.formats.reduce((s, f) => s + (f.total || 0), 0); h += '<div class="nd-card" style="margin-top:14px"><h3>Productietijd per week per format</h3><div class="nd-s">Totaal ongeveer ' + (Math.round(wk * 10) / 10) + ' uur per week</div>' + perPerson() + S.formats.map(fmtRow).join('') + '</div>'; }
     }
     if (notes && notes.length) h += '<div class="nd-card" style="margin-top:14px"><h3>Notities uit de Inbox</h3>' + notes.map((n) => '<div class="nd-row"><div class="nd-t"><b>' + esc(n.title) + '</b><div class="nd-s">' + esc(n.summary) + '</div></div><span class="nd-pill">' + esc(n.kr || 'OKR') + '</span></div>').join('') + '</div>';
     view.innerHTML = h;
+    view.onclick = async (e) => { const b = e.target.closest('[data-fx]'); if (!b) return; e.preventDefault(); const a = b.dataset.fx;
+      if (a === 'add') { A.add = b.dataset.k; draw(S, notes); }
+      else if (a === 'cancel') { A.add = null; draw(S, notes); }
+      else if (a === 'save') { if (typeof requireOwner === 'function' && !requireOwner()) return; const row = { id: uid('fa'), person_id: $('faP').value, label: b.dataset.l, hours: parseFloat($('faH').value) || 0, format_key: b.dataset.k }; try { await sbInsert('format_assignments', [row]); A.list.push(row); A.add = null; draw(S, notes); } catch (er) { alert('Opslaan lukte niet'); } }
+      else if (a === 'del') { if (typeof requireOwner === 'function' && !requireOwner()) return; try { await sbDelete('format_assignments', 'id=eq.' + b.dataset.id); A.list = A.list.filter((x) => x.id !== b.dataset.id); draw(S, notes); } catch (er) { alert('Verwijderen lukte niet'); } } };
     $('okrUp').onclick = () => $('okrFile').click();
     $('okrFile').onchange = (e) => upload(e.target.files[0]);
   }

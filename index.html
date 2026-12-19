@@ -560,7 +560,7 @@
   <div id="detailView" class="hidden"></div>
   <div id="showDetailView" class="hidden"></div>
 </div>
-<div class="build-tag">Noor fase 9 · 2026-12-19</div>
+<div class="build-tag">Noor fase 10 · 2026-12-19</div>
 <div id="modalRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -1313,6 +1313,7 @@ function renderProjectList(containerId, projects) {
       <div class="proj-row" onclick="openProject('${p.id}')">
         <span class="dot" style="background:${p.color}"></span>
         <span class="p-name">${escapeHtml(p.name)}</span>
+        ${window.__noorAssigneeName && window.__noorAssigneeName(p.assignee) ? `<span class="nd-pill" style="flex:none">${escapeHtml(window.__noorAssigneeName(p.assignee))}</span>` : ''}
         <span class="p-period">${isoToDutch(p.start_date)} \u2192 ${p.launch_date ? isoToDutch(p.launch_date) : '?'}</span>
         <span class="p-status status-${p.status}">${statusLabel(p.status)}</span>
         <span class="p-countdown ${cd.cls}">${cd.text}</span>
@@ -4784,7 +4785,7 @@ if (__initialRoute.view === 'shared') {
 } else if (__initialRoute.view === 'shownotes') {
   history.replaceState({ view: 'shownotes' }, '');
   showShownotesView(true);
-} else if (__initialRoute.view === 'home' && window.location.search === '') {
+} else if (__initialRoute.view === 'home' && (window.location.search === '' || new URLSearchParams(window.location.search).get('view') === 'dash')) {
   window.__noorStartPending = true;
 } else {
   history.replaceState({ view: 'home' }, '', window.location.pathname);
