@@ -1,22 +1,22 @@
-/* Noor: strak, vlak donker thema. Rustig kleurgebruik: teal als hoofdkleur, paars en amber spaarzaam. Geen glas, geen kleurverlopen. */
-:root{--bg:#0a0f1e;--panel:#0f1629;--panel-hover:#162038;--border:#1d2842;--text:#e7ecf6;--text-dim:#8e9ab5;--text-faint:#5f6b8a;--accent:#22d3c5;--radius:12px;--glass:#0f1629;--green:#3ddc97}
-html,body{background:#0a0f1e!important;color:var(--text);font-feature-settings:"tnum" 1}
+/* Noor: strak donker thema met een subtiele glass-look. Rustig kleurgebruik: teal als hoofdkleur, paars en amber spaarzaam. */
+:root{--bg:#0a0f1e;--panel:rgba(255,255,255,.045);--panel-hover:rgba(255,255,255,.09);--border:rgba(255,255,255,.10);--text:#e7ecf6;--text-dim:#8e9ab5;--text-faint:#5f6b8a;--accent:#22d3c5;--radius:12px;--glass:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.025));--green:#3ddc97}
+html,body{background:radial-gradient(900px 560px at 92% -6%,rgba(34,211,197,.20),transparent 62%),radial-gradient(800px 560px at -6% 38%,rgba(139,124,246,.17),transparent 62%),radial-gradient(700px 500px at 70% 108%,rgba(76,154,255,.12),transparent 60%),#080d1c fixed!important;color:var(--text);font-feature-settings:"tnum" 1}
 header h1{letter-spacing:-.01em}
 header h1 span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint)!important}
-.top-nav{position:sticky;top:0;z-index:50;background:#0a0f1e;border-bottom:1px solid var(--border)}
+.top-nav{position:sticky;top:0;z-index:50;background:rgba(8,13,28,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--border)}
 .top-nav-btn{font-size:12.5px!important;letter-spacing:.04em;text-transform:uppercase}
 .top-nav-btn.active{color:#fff;border-bottom-color:var(--accent)}
-.nd-card,.misc-tasks-panel,.home-sidebar,.live-show-tile,.track-col,.cal-wrap,.timeline,.meeting-note,.project-card,.stats-card,.ni-box{background:var(--panel)!important;border:1px solid var(--border)!important;border-radius:12px!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.nd-card,.misc-tasks-panel,.home-sidebar,.live-show-tile,.track-col,.cal-wrap,.timeline,.meeting-note,.project-card,.stats-card,.ni-box{background:var(--glass)!important;border:1px solid var(--border)!important;border-radius:16px!important;box-shadow:0 10px 34px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.08)!important;backdrop-filter:blur(20px) saturate(150%)!important;-webkit-backdrop-filter:blur(20px) saturate(150%)!important}
 .nd-card h3,.benchmark-section h3,.misc-tasks-panel h3,.home-sidebar h3{font-size:11.5px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim)}
-.ni-box{background:#0f1629!important}
-button.primary,.primary{background:var(--accent)!important;border-color:var(--accent)!important;color:#03201d!important;font-weight:700;border-radius:10px}
+.ni-box{background:linear-gradient(145deg,rgba(30,40,70,.92),rgba(14,20,40,.94))!important}
+button.primary,.primary{background:linear-gradient(180deg,#43e3d6,#22d3c5)!important;box-shadow:0 4px 16px rgba(34,211,197,.28),inset 0 1px 0 rgba(255,255,255,.35)!important;border-color:var(--accent)!important;color:#03201d!important;font-weight:700;border-radius:10px}
 button.primary:hover,.primary:hover{background:#4de0d3!important}
 button.ghost,button.small,button{border-radius:8px}
-input,textarea,select{background:#0a0f1e!important;color:var(--text)!important;border-color:var(--border)!important;border-radius:8px}
+input,textarea,select{background:rgba(5,9,22,.55)!important;color:var(--text)!important;border-color:var(--border)!important;border-radius:8px}
 input:focus,textarea:focus,select:focus{border-color:var(--accent)!important;outline:none}
 a{color:var(--accent)}
 .tl-bar{opacity:.8}
 .tl-marker{opacity:.9}
-.modal,.modal-box{background:#0f1629!important;border:1px solid var(--border)!important;border-radius:12px}
+.modal,.modal-box{background:linear-gradient(145deg,rgba(30,40,70,.94),rgba(14,20,40,.96))!important;border:1px solid var(--border)!important;border-radius:16px;backdrop-filter:blur(20px)}
 .nd-seg button.on{color:#03201d!important;font-weight:700}
 @media(max-width:700px){header{flex-wrap:wrap;gap:8px}.header-actions{flex-wrap:wrap}.wrap{padding-left:12px!important;padding-right:12px!important}button,.top-nav-btn{min-height:40px}}

@@ -45,10 +45,27 @@
       '<div class="nu-leg"><span><i class="nu-dot" style="display:inline-block"></i>Meeting</span><span><i class="nu-dia" style="display:inline-block;transform:rotate(45deg)"></i>Mail</span></div>';
     const b = document.getElementById('nuMore'); if (b) b.onclick = () => { showAll = !showAll; card(); };
   }
+  // team-cache voor labels en de toewijzing
+  let TEAM = [];
+  const loadTeam = () => (typeof sbSelect === 'function' ? sbSelect('team_members', 'select=id,name,is_manager&order=order_num.asc') : Promise.resolve([])).then((r) => { TEAM = r.filter((x) => !x.is_manager); }).catch(() => {});
+  let teamP = loadTeam(); const ensureTeam = () => { if (!TEAM.length) teamP = loadTeam(); return teamP; };
+  window.__noorAssigneeName = (v) => v === 'me' ? 'Ik' : ((TEAM.find((x) => x.id === v) || {}).name || '');
+  const lh = window.loadHome; if (typeof lh === 'function') window.loadHome = async function () { await ensureTeam(); return lh.apply(this, arguments); };
+  async function assignCard(id) {
+    await ensureTeam(); if (!TEAM.length) return;
+    const host = document.getElementById('detailTimeline'); if (!host) return;
+    let cur = ''; try { const r = await sbSelect('projects', 'id=eq.' + id + '&select=assignee'); cur = (r[0] && r[0].assignee) || ''; } catch (e) { return; }
+    let el = document.getElementById('nuAssign');
+    if (!el) { el = document.createElement('div'); el.id = 'nuAssign'; el.className = 'nd-card'; el.style.margin = '12px 0'; host.parentNode.insertBefore(el, host); }
+    el.innerHTML = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim)">Toegewezen aan</b><select id="nuAsSel"><option value="">Niemand</option><option value="me"' + (cur === 'me' ? ' selected' : '') + '>Ik</option>' + TEAM.map((x) => '<option value="' + x.id + '"' + (cur === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></div>';
+    $s('nuAsSel').onchange = async (e) => { if (typeof requireOwner === 'function' && !requireOwner()) { e.target.value = cur; return; } try { await sbUpdate('projects', 'id=eq.' + id, { assignee: e.target.value || null }); cur = e.target.value; } catch (er) { alert('Opslaan lukte niet'); e.target.value = cur; } };
+  }
+  const $s = (i) => document.getElementById(i);
   const op = window.openProject;
   if (typeof op === 'function') window.openProject = async function (id) {
     const r = await op.apply(this, arguments);
     try { showAll = false; await loadItems(id); card(); markerRow('detailTimeline'); } catch (e) {}
+    try { await assignCard(id); } catch (e) {}
     return r;
   };
 })();
