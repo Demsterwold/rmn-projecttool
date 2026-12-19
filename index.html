@@ -560,7 +560,7 @@
   <div id="detailView" class="hidden"></div>
   <div id="showDetailView" class="hidden"></div>
 </div>
-<div class="build-tag">Noor fase 6 · 2026-12-19</div>
+<div class="build-tag">Noor fase 7 · 2026-12-19</div>
 <div id="modalRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -2038,7 +2038,7 @@ async function loadLiveShows() {
   view.innerHTML = '<div class="state-msg">Laden\u2026</div>';
   try {
     const shows = await sbSelect('live_shows', 'select=*&order=name.asc');
-    const stats2026 = shows.length ? await sbSelect('show_stats', 'year=eq.2026&select=show_id,week_number,downloads,youtube_views,bb_views&order=week_number.asc') : [];
+    const stats2026 = shows.length ? await sbSelect('show_stats', 'year=eq.' + cmpYear() + '&select=show_id,week_number,downloads,youtube_views,bb_views&order=week_number.asc') : [];
     window.__comparisonStats = stats2026;
     window.__comparisonShows = shows;
     const shared = isShowsShareMode();
@@ -2046,7 +2046,7 @@ async function loadLiveShows() {
       ${shows.length ? `
       <div class="benchmark-section" style="margin-bottom:20px;">
         <div class="cmp-head">
-          <h3>Vergelijk lopende podcasts (2026)</h3>
+          <h3>Vergelijk lopende podcasts (${cmpYear()})</h3>
           ${shared ? '' : `<button class="ghost small" onclick="shareLiveShows()">\u{1F517} Overzicht delen</button>`}
         </div>
         <div id="compareControls"></div>
@@ -2077,6 +2077,7 @@ async function loadLiveShows() {
   }
 }
 const CHART_LINE_COLORS = ['#5b8def','#e0a63a','#4caf7d','#e2585a','#a97fd1','#3ab7c9','#e08a5c','#c05fd1','#8ece63','#e2c53a','#79b0e0','#d9737d'];
+function cmpYear() { return window.__noorYear || Math.max(2026, new Date().getFullYear()); }
 // ---- Vergelijkingsgrafiek lopende podcasts (zelfde stijl als grafiek per podcast) ----
 function cmpState() {
   window.__cmp = window.__cmp || { mode: 'year', monthKey: null, hidden: [] };
@@ -2097,7 +2098,7 @@ function monthKeyLabel(key) {
   const n = MONTH_NAMES_NL[m]; return n.charAt(0).toUpperCase() + n.slice(1) + ' ' + y;
 }
 function cmpMonthKeys() {
-  return [...new Set((window.__comparisonStats || []).map(s => weekMonthKey(2026, s.week_number)))].sort();
+  return [...new Set((window.__comparisonStats || []).map(s => weekMonthKey(cmpYear(), s.week_number)))].sort();
 }
 function compareControlsHtml() {
   const st = cmpState();
@@ -2141,7 +2142,7 @@ function refreshComparisonChart() {
   const ctrl = document.getElementById('compareControls');
   if (ctrl) ctrl.innerHTML = compareControlsHtml();
   let filtered = (window.__comparisonStats || []).filter(s => !st.hidden.includes(s.show_id));
-  if (st.mode === 'month' && st.monthKey) filtered = filtered.filter(s => weekMonthKey(2026, s.week_number) === st.monthKey);
+  if (st.mode === 'month' && st.monthKey) filtered = filtered.filter(s => weekMonthKey(cmpYear(), s.week_number) === st.monthKey);
   const wrap = document.getElementById('comparisonChartWrap');
   if (wrap) wrap.innerHTML = renderComparisonChartSvg(filtered, window.__comparisonShows || []);
 }
@@ -2356,7 +2357,7 @@ function showHomeFromNav(fromHistory) {
   loadHome();
 }
 
-const YEAR_COLORS = { 2026: '#f4f1ea', 2025: '#e0a63a', 2024: '#4caf7d' };
+const YEAR_COLORS = { 2027: '#7ec8e3', 2026: '#f4f1ea', 2025: '#e0a63a', 2024: '#4caf7d' };
 
 async function openShow(showId, fromHistory, isShared) {
   if (!fromHistory && !isShared) {
@@ -2390,7 +2391,7 @@ async function openShow(showId, fromHistory, isShared) {
   window.__showAudioType[showId] = show.audio_type || 'audio';
 
   const yearsPresent = [...new Set(stats.map(s => s.year))];
-  [2024,2025,2026].forEach(y => { if (!yearsPresent.includes(y)) yearsPresent.push(y); });
+  [2024,2025,2026,2027].forEach(y => { if (!yearsPresent.includes(y)) yearsPresent.push(y); });
 
   view.innerHTML = `
     <div class="detail-header">
@@ -2416,13 +2417,13 @@ async function openShow(showId, fromHistory, isShared) {
     <div id="showTabContent_stats_${showId}" class="detail-tab-content">
       ${platformButtonsHtml('live_shows', show.id, show)}
       <div class="year-toggle-row" id="yearToggle_${showId}">
-        ${[2024,2025,2026].map(y => `<label class="year-checkbox"><input type="checkbox" data-year="${y}" ${y===2026?'checked':''} onchange="refreshShowChart('${showId}')"> <span style="color:${YEAR_COLORS[y]}">${y}</span></label>`).join('')}
+        ${[2024,2025,2026,2027].filter(y => y <= Math.max(2026, new Date().getFullYear()) || yearsPresent.includes(y)).map(y => `<label class="year-checkbox"><input type="checkbox" data-year="${y}" ${y===cmpYear()?'checked':''} onchange="refreshShowChart('${showId}')"> <span style="color:${YEAR_COLORS[y]}">${y}</span></label>`).join('')}
       </div>
       <div class="benchmark-section">
         <div class="show-legend" id="metricToggle_${showId}">${showLegendHtml(showId)}</div>
-        <div id="showChartWrap_${showId}" class="show-chart-wrap">${renderShowChart(showId, stats.filter(s=>s.year===2026), window.__showAudioType[showId], getActiveMetrics(showId))}</div>
+        <div id="showChartWrap_${showId}" class="show-chart-wrap">${renderShowChart(showId, stats.filter(s=>s.year===cmpYear()), window.__showAudioType[showId], getActiveMetrics(showId))}</div>
         ${isShared ? '' : `<div class="stats-add-row">
-          <input type="text" placeholder="jaar" id="showStatYear_${showId}" style="width:60px;" value="2026">
+          <input type="text" placeholder="jaar" id="showStatYear_${showId}" style="width:60px;" value="${cmpYear()}">
           <input type="text" placeholder="week" id="showStatWeek_${showId}" style="width:60px;">
           <input type="number" placeholder="Audio downloads" id="showStatDownloads_${showId}">
           <input type="number" placeholder="YouTube views" id="showStatYoutube_${showId}">
@@ -2662,7 +2663,7 @@ const METRIC_DEFS = [
   { key: 'bb', label: 'Blue Billywig', color: '#5b8def', defaultOn: true }
 ];
 const SOURCE_DEFS = METRIC_DEFS.filter(m => m.key !== 'totaal');
-const YEAR_DASH = { 2026: 'none', 2025: '7,4', 2024: '2,3' };
+const YEAR_DASH = { 2027: 'none', 2026: 'none', 2025: '7,4', 2024: '2,3' };
 // Totaal is altijd de som van alle drie de bronnen; lege waarden tellen als 0.
 function metricValue(s, metricKey) {
   if (metricKey === 'springcast') return s.downloads || 0;
@@ -2878,7 +2879,7 @@ function hideShowChartHover(showId) {
 }
 async function addShowStatWeek(showId) {
   if (!requireOwner()) return;
-  const year = Number(document.getElementById('showStatYear_'+showId).value.trim()) || 2026;
+  const year = Number(document.getElementById('showStatYear_'+showId).value.trim()) || cmpYear();
   const weekVal = document.getElementById('showStatWeek_'+showId).value.trim();
   const downloads = document.getElementById('showStatDownloads_'+showId).value;
   const youtube = document.getElementById('showStatYoutube_'+showId).value;
