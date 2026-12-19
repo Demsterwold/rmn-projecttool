@@ -53,8 +53,11 @@
 
   // --- weergave wisselen ---
   const OTHERS = ['homeView', 'liveShowsView', 'shownotesView', 'detailView', 'showDetailView'];
-  function hideDash() { view.classList.add('hidden'); dashBtn.classList.remove('active'); }
+  const NZ = window.__noor = { extras: [], register(x) { this.extras.push(x); }, hideAll() { this.extras.forEach((x) => x.hide()); },
+    open(x, fromHistory, url) { OTHERS.forEach((i) => $(i) && $(i).classList.add('hidden')); ['navHome', 'navLiveShows', 'navDash'].forEach((i) => $(i) && $(i).classList.remove('active')); view.classList.add('hidden'); this.hideAll(); x.show(); if (!fromHistory) history.pushState({ view: x.id }, '', window.location.pathname + '?view=' + x.id); } };
+  function hideDash() { view.classList.add('hidden'); dashBtn.classList.remove('active'); NZ.hideAll(); }
   window.showDashboard = function (fromHistory) {
+    NZ.hideAll();
     OTHERS.forEach((i) => $(i) && $(i).classList.add('hidden'));
     ['navHome', 'navLiveShows'].forEach((i) => $(i) && $(i).classList.remove('active'));
     view.classList.remove('hidden'); dashBtn.classList.add('active');
@@ -67,7 +70,7 @@
   });
   dashBtn.addEventListener('click', () => window.showDashboard());
   if (h1) h1.addEventListener('click', () => window.showDashboard());
-  window.addEventListener('popstate', (e) => { if (e.state && e.state.view === 'dash') window.showDashboard(true); });
+  window.addEventListener('popstate', (e) => { if (e.state && e.state.view === 'dash') window.showDashboard(true); else if (e.state) { const x = NZ.extras.find((y) => y.id === e.state.view); if (x) NZ.open(x, true); } });
 
   // --- data ---
   async function load() {

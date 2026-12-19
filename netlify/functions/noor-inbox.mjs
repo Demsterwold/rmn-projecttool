@@ -12,8 +12,28 @@ export default async (req) => {
     const who = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: PUBLISHABLE_KEY, Authorization: 'Bearer ' + token } });
     if (!who.ok) return json({ error: 'Niet ingelogd' }, 401);
 
-    const { text, projects } = await req.json();
+    const { text, projects, mode, person } = await req.json();
     if (!text || text.trim().length < 20) return json({ error: 'Plak eerst een tekst' }, 400);
+    if (mode === 'bila') {
+      const isMgr = person === 'Elles';
+      const p2 = `Je helpt Dorus (Productmanager Video & Audio bij RMN). Hij plakt aantekeningen van een bila (1-op-1) met ${person}${isMgr ? ' (zijn leidinggevende)' : ' (teamlid)'}. Maak er een feitelijke, werkgerichte verwerking van. Geen persoonlijke of privezaken, geen gezondheids- of gedragsoordelen: laat die weg.
+
+Geef ALLEEN geldige JSON:
+{"summary":"3-6 zinnen, feitelijk","decisions":["..."],"notes":["korte werkgerichte notities"],"tasks_her":["acties voor ${person}"],"tasks_me":["acties voor Dorus"],"next_bila":["onderwerpen voor de volgende bila"],"proposals":[{"text":"wat naar het team kan","person":"Josephine|Lois|Rosella|onbekend"}]}
+${isMgr ? 'Bij Elles: tasks_her blijft leeg; proposals zijn punten die Dorus kan doorzetten naar zijn team. Niets wordt automatisch doorgezet.' : 'proposals blijft leeg.'}
+Verzin niets dat niet in de tekst staat.
+
+Tekst:
+"""
+${text.slice(0, 20000)}
+"""`;
+      const rb = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 2000, messages: [{ role: 'user', content: p2 }] }) });
+      if (!rb.ok) return json({ error: 'Claude-fout: ' + (await rb.text()).slice(0, 200) }, 502);
+      const db = await rb.json();
+      const rawb = (db.content && db.content[0] && db.content[0].text || '').replace(/```json|```/g, '').trim();
+      let pb; try { pb = JSON.parse(rawb); } catch (e) { return json({ error: 'Kon het antwoord niet lezen, probeer opnieuw' }, 502); }
+      return json({ summary: pb.summary || '', decisions: pb.decisions || [], notes: pb.notes || [], tasks_her: pb.tasks_her || [], tasks_me: pb.tasks_me || [], next_bila: pb.next_bila || [], proposals: pb.proposals || [] });
+    }
     const list = (projects || []).map((p) => `- ${p.id}: ${p.name}`).join('\n');
     const prompt = `Je helpt Dorus (Productmanager Video & Audio bij RMN). Hij plakt de tekst van een mail of notitie. Maak er een feitelijke, projectgerichte verwerking van. Geen persoonlijke zaken, geen oordelen over personen. Teamleden: Josephine, Lois, Rosella (stagiair).
 
