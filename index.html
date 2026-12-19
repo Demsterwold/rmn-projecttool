@@ -560,7 +560,7 @@
   <div id="detailView" class="hidden"></div>
   <div id="showDetailView" class="hidden"></div>
 </div>
-<div class="build-tag">Noor fase 12 · 2026-12-19</div>
+<div class="build-tag">Noor fase 12b · 2026-12-19</div>
 <div id="modalRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -4801,7 +4801,13 @@ if (__initialRoute.view === 'shared') {
 <script src="noor-header.js"></script>
 <script src="noor-drag.js"></script>
 <script>
-if (window.__noorStartPending || new URLSearchParams(window.location.search).get('view') === 'dash') { window.__noorStart(); }
+(function () {
+  const q = new URLSearchParams(window.location.search);
+  const specific = ['share', 'showshare', 'showsshare', 'project', 'show'].some((k) => q.get(k)) || ['shows', 'shownotes'].indexOf(q.get('view')) >= 0;
+  if (specific) return;
+  const x = (window.__noor.extras || []).find((e) => e.id === q.get('view'));
+  if (x) window.__noor.open(x, true); else window.__noorStart();
+})();
 </script>
 </body>
 </html>
