@@ -1,0 +1,1 @@
+-- Noor fase 4 (al toegepast): team_members, bilas, team_tasks, okr_snapshots, allemaal alleen voor de eigenaar

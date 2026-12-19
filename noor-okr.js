@@ -1,0 +1,93 @@
+/* Noor: OKR-pagina met upload van de Excel (elke 2 weken). Alleen de samengevatte cijfers worden bewaard, niet het bestand. */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nl = new Intl.NumberFormat('nl-NL');
+  const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  const nav = document.querySelector('.top-nav');
+  const btn = document.createElement('button'); btn.className = 'top-nav-btn'; btn.id = 'navOkr'; btn.textContent = 'OKR'; nav.appendChild(btn);
+  const view = document.createElement('div'); view.id = 'okrView'; view.className = 'hidden'; $('homeView').parentNode.insertBefore(view, $('homeView'));
+  const X = { id: 'okr', show() { view.classList.remove('hidden'); btn.classList.add('active'); load(); }, hide() { view.classList.add('hidden'); btn.classList.remove('active'); } };
+  window.__noor.register(X); btn.addEventListener('click', () => window.__noor.open(X));
+  if (new URLSearchParams(location.search).get('view') === 'okr') setTimeout(() => window.__noor.open(X, true), 0);
+
+  const num = (v) => (typeof v === 'number' ? v : (v == null || v === '' ? null : (Number(String(v).replace(/[^\d.,-]/g, '').replace(/\./g, '').replace(',', '.')) || null)));
+  function loadLib() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('Kon de Excel-lezer niet laden')); document.head.appendChild(s); });
+  }
+  function rowsOf(wb, re) { const n = wb.SheetNames.find((x) => re.test(x)); return n ? XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null }) : []; }
+  function parse(wb) {
+    const r1 = wb.Sheets[wb.SheetNames[0]] ? XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null }) : [];
+    const objective = String((r1[0] || [])[0] || '').replace(/^Objective:\s*/i, '').trim();
+    const krs = [];
+    r1.slice(0, 12).forEach((r) => { const m = /^KR\s*(\d)/i.exec(String(r[0] || '')); if (m && r[2] != null && !krs.find((k) => k.n === m[1])) krs.push({ n: m[1], label: String(r[0]).trim(), q4: r[1], goal: r[2] }); });
+    const hi = r1.findIndex((r) => String(r[0] || '').trim().toLowerCase() === 'key result');
+    if (hi >= 0) r1.slice(hi + 1, hi + 5).forEach((r) => { const m = /^KR\s*(\d)/i.exec(String(r[0] || '')); const k = m && krs.find((x) => x.n === m[1]); if (k) { k.stand = r[2]; k.health = r[7]; k.note = r[3]; } });
+    // podcast
+    const pr = rowsOf(wb, /^Podcastbereik 2026/i); const podcast = [];
+    const hr = pr.findIndex((r) => String(r[0] || '').trim() === 'Merk');
+    if (hr >= 0) {
+      const cols = []; (pr[hr] || []).forEach((c, i) => { const mi = MONTHS.indexOf(String(c || '').toLowerCase().replace('*', '')); if (mi >= 0) cols.push([mi, i]); });
+      for (let i = hr + 2; i < pr.length; i++) { const r = pr[i]; const name = String(r[1] || '').trim(); if (!name) { if (/totaal/i.test(String(r[0] || ''))) break; continue; } const m = Array(12).fill(null).map(() => ({ a: null, b: null })); cols.forEach(([mi, c]) => { m[mi] = { a: num(r[c]), b: num(r[c + 1]) }; }); podcast.push({ brand: r[0], name, m }); }
+    }
+    // video
+    const vr = rowsOf(wb, /^Videobereik 2026/i); const video = [];
+    const vh = vr.findIndex((r) => String(r[2] || '').trim() === 'Januari');
+    if (vh >= 0) { let brand = ''; for (let i = vh + 1; i < vr.length; i++) { const r = vr[i]; if (r[0]) brand = String(r[0]).trim(); const pf = String(r[1] || '').trim(); if (/^totaal/i.test(brand)) break; if (pf !== 'Blue Billywig' && pf !== 'YouTube') continue; let b = video.find((x) => x.brand === brand); if (!b) { b = { brand, bbw: Array(12).fill(null), yt: Array(12).fill(null) }; video.push(b); } for (let m = 0; m < 12; m++) (pf === 'YouTube' ? b.yt : b.bbw)[m] = num(r[2 + m]); } }
+    // uren per format
+    const fr = rowsOf(wb, /^AV formats/i); const formats = []; let br = '';
+    fr.slice(1).forEach((r) => { if (r[0] && !/totaal|evergreen\s*$/i.test(String(r[0]))) br = String(r[0]).trim(); if (r[2] && r[5] != null && typeof r[5] === 'number') formats.push({ brand: br, type: r[1], format: String(r[2]).trim(), hours: r[3], perWeek: r[4], total: r[5] }); });
+    return { objective, krs, podcast, video, formats };
+  }
+  const tot = (a, from, to) => a.slice(from, to).reduce((s, v) => s + (v || 0), 0);
+  function compute(S) {
+    const pm = Array(12).fill(0), vm = Array(12).fill(0);
+    S.podcast.forEach((p) => p.m.forEach((x, i) => { pm[i] += (x.a || 0) + (x.b || 0); }));
+    S.video.forEach((v) => v.bbw.forEach((x, i) => { vm[i] += (x || 0) + (v.yt[i] || 0); }));
+    const last = (arr) => { let i = 11; while (i >= 0 && !arr[i]) i--; return i; };
+    return { pm, vm, pl: last(pm), vl: last(vm) };
+  }
+  async function load() {
+    view.innerHTML = '<div class="state-msg">Laden\u2026</div>';
+    try {
+      const rows = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1');
+      draw(rows[0] || null);
+    } catch (e) { view.innerHTML = '<div class="state-msg">Kon OKR niet laden (' + esc(e.message) + ').</div>'; }
+  }
+  function draw(S) {
+    let h = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0;font-size:20px">OKR</h2><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>';
+    if (!S) h += '<div class="nd-card"><p>Nog geen OKR-bestand. Upload de Excel van deze periode. Noor bewaart alleen de cijfers, niet het bestand zelf.</p></div>';
+    else {
+      const c = compute(S); const when = new Date(S.uploaded_at).toLocaleDateString('nl-NL');
+      h += '<div class="nd-card" style="margin-bottom:14px"><div class="nd-s">Bijgewerkt op ' + when + ' \u00b7 ' + esc(S.filename || '') + '</div><div style="margin-top:6px">' + esc(S.objective) + '</div></div><div class="nd-grid">';
+      S.krs.forEach((k) => {
+        let stand = null, doel = num(k.q4), note = '';
+        if (k.n === '2') { stand = tot(c.vm, 9, 12); note = 'Okt t/m ' + MONTHS[c.vl] + ' (alle platforms, Q4)'; }
+        else if (k.n === '3') { stand = tot(c.pm, 0, 12); note = 'Jan t/m ' + MONTHS[c.pl] + ' (alle platforms, cumulatief)'; }
+        else { stand = num(k.stand); note = stand == null ? 'Stand is niet ingevuld in de Excel' : ''; }
+        const p = stand != null && doel ? Math.round(stand / doel * 100) : null;
+        h += '<section class="nd-card" style="flex:1 1 300px"><div class="nd-s">' + esc(k.label) + '</div><div style="font-size:26px;font-weight:700;margin:6px 0">' + (stand != null ? nl.format(stand) : 'Leeg') + '</div><div class="nd-s">Doel Q4: ' + esc(typeof k.q4 === 'number' ? nl.format(k.q4) : k.q4) + (k.goal != null ? ' \u00b7 einddoel ' + esc(typeof k.goal === 'number' ? nl.format(k.goal) : k.goal) : '') + '</div>' + (p != null ? '<div style="height:8px;border-radius:99px;background:rgba(255,255,255,.1);margin:10px 0"><div style="height:8px;border-radius:99px;background:#0075ff;width:' + Math.min(100, p) + '%"></div></div><div class="nd-s">' + p + '% van het Q4-doel</div>' : '') + (note ? '<div class="nd-s" style="margin-top:6px">' + esc(note) + '</div>' : '') + '</section>';
+      });
+      h += '</div><div class="nd-card" style="margin-top:14px"><h3>Controle door Noor</h3><ul style="margin:0;padding-left:18px;font-size:14px"><li>KR2 en KR3 reken ik uit de tabbladen met bereik. Controleer of dat de bedoeling is: KR3 is hier een cumulatief doel over Q4, KR2 het bereik in Q4.</li><li>Sinds september telt YouTube vanaf 0 seconden, daarvoor vanaf 30 seconden. Vergelijk maanden voor en na september daarom voorzichtig.</li><li>Waarden zijn gelezen uit de Excel. Ontbreekt er iets, dan staat het hier leeg en vul ik het niet aan.</li></ul></div>';
+      if (S.formats && S.formats.length) { const wk = S.formats.reduce((s, f) => s + (f.total || 0), 0); h += '<div class="nd-card" style="margin-top:14px"><h3>Productietijd per week per format</h3><div class="nd-s">Totaal ongeveer ' + (Math.round(wk * 10) / 10) + ' uur per week</div>' + S.formats.map((f) => '<div class="nd-row"><div class="nd-t"><b>' + esc(f.format) + '</b><div class="nd-s">' + esc(f.brand) + ' \u00b7 ' + esc(f.type) + '</div></div><span class="nd-pill">' + f.total + ' u</span></div>').join('') + '</div>'; }
+    }
+    view.innerHTML = h;
+    $('okrUp').onclick = () => $('okrFile').click();
+    $('okrFile').onchange = (e) => upload(e.target.files[0]);
+  }
+  async function upload(file) {
+    if (!file) return;
+    if (typeof requireOwner === 'function' && !requireOwner()) return;
+    view.insertAdjacentHTML('afterbegin', '<div class="state-msg" id="okrBusy">Excel lezen\u2026</div>');
+    try {
+      await loadLib();
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const S = parse(wb);
+      if (!S.krs.length && !S.podcast.length && !S.video.length) throw new Error('Ik herken de indeling van deze Excel niet');
+      await sbInsert('okr_snapshots', [{ id: uid('okr'), filename: file.name, objective: S.objective, krs: S.krs, podcast: S.podcast, video: S.video, formats: S.formats }]);
+      window.__noorVideoCache = null;
+      load();
+    } catch (e) { const b = $('okrBusy'); if (b) b.textContent = 'Dat lukte niet: ' + e.message; }
+  }
+})();
