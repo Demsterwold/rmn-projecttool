@@ -52,10 +52,11 @@
     view.innerHTML = '<div class="state-msg">Laden\u2026</div>';
     try {
       const rows = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1');
-      draw(rows[0] || null);
+      let notes = []; try { notes = await sbSelect('okr_notes', 'select=*&order=created_at.desc&limit=8'); } catch (e) {}
+      draw(rows[0] || null, notes);
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon OKR niet laden (' + esc(e.message) + ').</div>'; }
   }
-  function draw(S) {
+  function draw(S, notes) {
     let h = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0;font-size:20px">OKR</h2><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>';
     if (!S) h += '<div class="nd-card"><p>Nog geen OKR-bestand. Upload de Excel van deze periode. Noor bewaart alleen de cijfers, niet het bestand zelf.</p></div>';
     else {
@@ -72,6 +73,7 @@
       h += '</div><div class="nd-card" style="margin-top:14px"><h3>Controle door Noor</h3><ul style="margin:0;padding-left:18px;font-size:14px"><li>KR2 en KR3 reken ik uit de tabbladen met bereik. Controleer of dat de bedoeling is: KR3 is hier een cumulatief doel over Q4, KR2 het bereik in Q4.</li><li>Sinds september telt YouTube vanaf 0 seconden, daarvoor vanaf 30 seconden. Vergelijk maanden voor en na september daarom voorzichtig.</li><li>Waarden zijn gelezen uit de Excel. Ontbreekt er iets, dan staat het hier leeg en vul ik het niet aan.</li></ul></div>';
       if (S.formats && S.formats.length) { const wk = S.formats.reduce((s, f) => s + (f.total || 0), 0); h += '<div class="nd-card" style="margin-top:14px"><h3>Productietijd per week per format</h3><div class="nd-s">Totaal ongeveer ' + (Math.round(wk * 10) / 10) + ' uur per week</div>' + S.formats.map((f) => '<div class="nd-row"><div class="nd-t"><b>' + esc(f.format) + '</b><div class="nd-s">' + esc(f.brand) + ' \u00b7 ' + esc(f.type) + '</div></div><span class="nd-pill">' + f.total + ' u</span></div>').join('') + '</div>'; }
     }
+    if (notes && notes.length) h += '<div class="nd-card" style="margin-top:14px"><h3>Notities uit de Inbox</h3>' + notes.map((n) => '<div class="nd-row"><div class="nd-t"><b>' + esc(n.title) + '</b><div class="nd-s">' + esc(n.summary) + '</div></div><span class="nd-pill">' + esc(n.kr || 'OKR') + '</span></div>').join('') + '</div>';
     view.innerHTML = h;
     $('okrUp').onclick = () => $('okrFile').click();
     $('okrFile').onchange = (e) => upload(e.target.files[0]);

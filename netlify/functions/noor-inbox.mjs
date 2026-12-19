@@ -41,9 +41,9 @@ Bestaande projecten en shows:
 ${list}
 
 Geef ALLEEN geldige JSON, zonder uitleg:
-{"summary":"2-4 zinnen, feitelijk","title":"korte titel van max 8 woorden","decisions":["..."],"actions":[{"text":"...","who":"Dorus|Josephine|Lois|Rosella|onbekend","deadline":"YYYY-MM-DD of null"}],"reminders":["alleen voor Dorus zelf"],"update_line":"max 12 woorden voor de tijdlijn","project_id":"id uit de lijst of null","project_confidence":"hoog|laag","candidates":["ids van mogelijke projecten"],"new_project_name":"naam als dit duidelijk over iets nieuws gaat, anders null"}
+{"summary":"2-4 zinnen, feitelijk","title":"korte titel van max 8 woorden","decisions":["..."],"actions":[{"text":"...","who":"Dorus|Josephine|Lois|Rosella|onbekend","deadline":"YYYY-MM-DD of null"}],"reminders":["alleen voor Dorus zelf"],"update_line":"max 12 woorden voor de tijdlijn","project_id":"id uit de lijst of null","project_confidence":"hoog|laag","candidates":["ids van mogelijke projecten"],"new_project_name":"naam als dit duidelijk over iets nieuws gaat, anders null","destination":"project|nieuw_project|bila|okr|onduidelijk","bila_person":"Josephine|Lois|Rosella|Esther|Elles|null","okr_kr":"KR1|KR2|KR3|null","also_bila":"naam van teamlid of Elles als een punt ook voor een bila is, anders null","also_okr":"KR1|KR2|KR3|null"}
 
-Kies project_id alleen als de tekst er duidelijk over gaat (project_confidence hoog). Twijfel je, zet dan project_id op null en noem kandidaten. Verzin niets dat niet in de tekst staat.
+Bepaal ook de bestemming: project (hoort bij een lopend project uit de lijst), nieuw_project, bila (vooral een gesprekspunt of afspraak met een persoon, zoals feedback, werkafspraken, onderwerpen voor een 1-op-1), okr (vooral over de doelstellingen: evergreenvideo's KR1, videobereik KR2, podcastdownloads KR3, omzet of bereik). Hoort een deel ook ergens anders, vul dan also_bila of also_okr. Is het echt niet duidelijk, zet destination op onduidelijk. Kies project_id alleen als de tekst er duidelijk over gaat (project_confidence hoog). Twijfel je, zet dan project_id op null en noem kandidaten. Verzin niets dat niet in de tekst staat.
 
 Tekst:
 """
@@ -61,7 +61,8 @@ ${text.slice(0, 20000)}
     return json({
       summary: p.summary || '', title: p.title || 'Mail', decisions: p.decisions || [], actions: p.actions || [], reminders: p.reminders || [],
       update_line: p.update_line || '', project_id: p.project_id || null, project_confidence: p.project_confidence || 'laag',
-      candidates: p.candidates || [], new_project_name: p.new_project_name || null
+      candidates: p.candidates || [], new_project_name: p.new_project_name || null,
+      destination: p.destination || 'onduidelijk', bila_person: p.bila_person || null, okr_kr: p.okr_kr || null, also_bila: p.also_bila || null, also_okr: p.also_okr || null
     });
   } catch (err) { return json({ error: err.message }, 500); }
 };
