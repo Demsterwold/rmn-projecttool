@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RMN Projecttool</title>
+<title>Noor</title>
 <style>
   :root {
     --bg: #14161a; --panel: #1c1f25; --panel-hover: #22262e; --border: #2b2f38;
@@ -559,7 +559,7 @@
   <div id="detailView" class="hidden"></div>
   <div id="showDetailView" class="hidden"></div>
 </div>
-<div class="build-tag">build 2026-08-24 18:10</div>
+<div class="build-tag">Noor fase 1 · 2026-12-19</div>
 <div id="modalRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -4782,10 +4782,16 @@ if (__initialRoute.view === 'shared') {
 } else if (__initialRoute.view === 'shownotes') {
   history.replaceState({ view: 'shownotes' }, '');
   showShownotesView(true);
+} else if (__initialRoute.view === 'home' && window.location.search === '') {
+  window.__noorStartPending = true;
 } else {
   history.replaceState({ view: 'home' }, '', window.location.pathname);
   loadHome();
 }
+</script>
+<script src="noor.js"></script>
+<script>
+if (window.__noorStartPending || new URLSearchParams(window.location.search).get('view') === 'dash') { window.__noorStart(); }
 </script>
 </body>
 </html>
