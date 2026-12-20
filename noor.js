@@ -84,7 +84,8 @@
         sbSelect('show_stats', 'year=eq.' + st.year + '&select=show_id,week_number,downloads,youtube_views,bb_views&order=week_number.asc').catch(() => [])
       ]);
       let okr = null; try { okr = window.__noorOkrSummary ? await window.__noorOkrSummary() : null; } catch (e) {}
-      DATA = { okr, pn: Object.fromEntries(projects.map((p) => [p.id, p.name])), steps, todos, shows, stats, doneSteps: [] };
+      let video = []; try { const vs = await sbSelect('okr_snapshots', 'select=video&order=uploaded_at.desc&limit=1'); video = ((vs[0] && vs[0].video) || []).map((b) => ({ n: b.brand, m: b.bbw.map((v, i) => (v == null && b.yt[i] == null) ? null : (v || 0) + (b.yt[i] || 0)) })); } catch (e) {}
+      DATA = { video, okr, pn: Object.fromEntries(projects.map((p) => [p.id, p.name])), steps, todos, shows, stats, doneSteps: [] };
       draw();
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon het dashboard niet laden (' + esc(e.message) + ').<br><button class="small" onclick="showDashboard()">Opnieuw proberen</button></div>'; }
   }
@@ -129,33 +130,60 @@
 
   // --- grafiek ---
   function weekMonth(w) { const d = new Date(st.year, 0, 4 + (w - 1) * 7); return d.getMonth(); }
+  const monthly = () => st.kind === 'vid' && st.year === 2026;
+  const colorOf = (n) => (window.noorColor ? window.noorColor(n) : PAL[0]);
   function chartData() {
-    const val = (r) => st.kind === 'aud' ? (Number(r.downloads) || 0) + (Number(r.youtube_views) || 0) : (Number(r.bb_views) || 0);
-    const by = {};
-    DATA.stats.forEach((r) => { (by[r.show_id] = by[r.show_id] || {})[r.week_number] = val(r); });
-    const shows = DATA.shows.map((s, i) => ({ id: s.id, n: s.name, w: by[s.id] || {} })).filter((s) => Object.values(s.w).some((v) => v > 0));
-    shows.sort((a, b) => sum(b) - sum(a)); shows.forEach((s, i) => { s.c = PAL[i % PAL.length]; });
+    let shows;
+    if (st.kind === 'vid') {
+      if (!monthly()) return [];
+      shows = (DATA.video || []).map((b) => { const w = {}; b.m.forEach((v, i) => { if (v != null) w[i + 1] = v; }); return { id: b.n, n: b.n, w }; });
+    } else {
+      const val = (r) => (Number(r.downloads) || 0) + (Number(r.youtube_views) || 0);
+      const by = {};
+      DATA.stats.forEach((r) => { (by[r.show_id] = by[r.show_id] || {})[r.week_number] = val(r); });
+      shows = DATA.shows.map((s) => ({ id: s.id, n: s.name, w: by[s.id] || {} }));
+    }
+    shows = shows.filter((s) => Object.values(s.w).some((v) => v > 0));
+    shows.sort((a, b) => sum(b) - sum(a)); shows.forEach((s) => { s.c = colorOf(s.n); });
     return shows;
   }
   const sum = (s) => Object.values(s.w).reduce((a, b) => a + b, 0);
+  const lab = (w) => monthly() ? MON[w - 1] : 'wk ' + w;
   function chartHtml() {
-    const shows = chartData(); const key = st.kind;
-    if (!shows.length) return '<p class="nd-s">Nog geen weekcijfers in deze categorie.</p>';
+    const shows = chartData(); const key = st.kind + (monthly() ? 'm' : '');
+    const top = '<div style="display:flex;flex-wrap:wrap;gap:6px 0">' + '<span class="nd-seg">' + [2025, 2026, 2027].filter((y) => y <= Math.max(2026, new Date().getFullYear())).map((y) => '<button class="' + (st.year === y ? 'on' : '') + '" data-act="year" data-v="' + y + '">' + y + '</button>').join('') + '</span>' + '<span class="nd-seg"><button class="' + (st.kind === 'aud' ? 'on' : '') + '" data-act="kind" data-v="aud">Audio</button><button class="' + (st.kind === 'vid' ? 'on' : '') + '" data-act="kind" data-v="vid">Video</button></span>';
+    if (!shows.length) return top + '</div><p class="nd-s">' + (st.kind === 'vid' ? (st.year === 2026 ? 'Nog geen videocijfers: upload de OKR-Excel onder OKR.' : 'Video wordt vanaf 2027 per week gevolgd. Nog geen weekcijfers.') : 'Nog geen weekcijfers in deze categorie.') + '</p>';
     if (!st.hid[key]) st.hid[key] = shows.slice(5).map((s) => s.n);
-    const weeks = []; for (let w = 1; w <= 53; w++) { if (st.mode === 'year' || weekMonth(w) === st.mi) weeks.push(w); }
+    const weeks = []; if (monthly()) { for (let m = 1; m <= 12; m++) weeks.push(m); } else { for (let w = 1; w <= 53; w++) { if (st.mode === 'year' || weekMonth(w) === st.mi) weeks.push(w); } }
     const vis = shows.filter((s) => st.hid[key].indexOf(s.n) < 0);
     let max = 1; vis.forEach((s) => weeks.forEach((w) => { if ((s.w[w] || 0) > max) max = s.w[w]; }));
     const W = 900, H = 260, L = 46, B = 24, T = 10, R = 10; const x = (i) => L + (weeks.length > 1 ? i * (W - L - R) / (weeks.length - 1) : 0); const y = (v) => T + (H - T - B) * (1 - v / max);
-    let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" role="img" aria-label="Views per week">';
+    window.__dashGeom = { weeks, vis, x, y, W, lab };
+    let svg = '<svg id="dashSvg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" role="img" aria-label="Views per ' + (monthly() ? 'maand' : 'week') + '">';
     for (let g = 0; g <= 4; g++) { const v = max * g / 4; svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#1d2842"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="#8b8f99">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>'; }
-    weeks.forEach((w, i) => { if (weeks.length <= 12 || i % 4 === 0) svg += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#8b8f99">wk ' + w + '</text>'; });
-    vis.forEach((s) => { const pts = weeks.filter((w) => s.w[w] != null).map((w) => x(weeks.indexOf(w)) + ',' + y(s.w[w])); if (pts.length) svg += '<polyline fill="none" stroke="' + s.c + '" stroke-width="2.2" points="' + pts.join(' ') + '"/>'; });
-    svg += '</svg>';
+    weeks.forEach((w, i) => { if (weeks.length <= 12 || i % 4 === 0) svg += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#8b8f99">' + lab(w) + '</text>'; });
+    vis.forEach((s) => { const pts = weeks.filter((w) => s.w[w] != null).map((w) => [x(weeks.indexOf(w)), y(s.w[w])]); if (pts.length > 1) svg += '<path d="' + smoothPath(pts, 0.3) + '" fill="none" stroke="' + s.c + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'; else if (pts.length) svg += '<circle cx="' + pts[0][0] + '" cy="' + pts[0][1] + '" r="3" fill="' + s.c + '"/>'; });
+    svg += '<line id="dashX" y1="' + T + '" y2="' + (H - B) + '" stroke="#8b8f99" stroke-dasharray="3 3" opacity=".5" style="display:none"/><g id="dashDots"></g></svg><div id="dashTip" class="chart-tooltip hidden"></div>';
     const leg = shows.map((s) => '<button class="' + (st.hid[key].indexOf(s.n) < 0 ? '' : 'off') + '" data-act="leg" data-n="' + esc(s.n) + '"><i style="background:' + s.c + '"></i>' + esc(s.n) + '</button>').join('');
     const tot = vis.reduce((a, s) => a + weeks.reduce((b, w) => b + (s.w[w] || 0), 0), 0);
-    const pager = st.mode === 'mon' ? '<span class="nd-seg"><button data-act="mprev">\u2190</button><button class="on" style="pointer-events:none">' + MON[st.mi] + '</button><button data-act="mnext">\u2192</button></span>' : '';
-    return '<div style="display:flex;flex-wrap:wrap;gap:6px 0">' + '<span class="nd-seg">' + [2025, 2026, 2027].filter((y) => y <= Math.max(2026, new Date().getFullYear())).map((y) => '<button class="' + (st.year === y ? 'on' : '') + '" data-act="year" data-v="' + y + '">' + y + '</button>').join('') + '</span>' + '<span class="nd-seg"><button class="' + (st.kind === 'aud' ? 'on' : '') + '" data-act="kind" data-v="aud">Audio</button><button class="' + (st.kind === 'vid' ? 'on' : '') + '" data-act="kind" data-v="vid">Video</button></span><span class="nd-seg"><button class="' + (st.mode === 'year' ? 'on' : '') + '" data-act="mode" data-v="year">Jaar</button><button class="' + (st.mode === 'mon' ? 'on' : '') + '" data-act="mode" data-v="mon">Maand</button></span>' + pager + '</div>' + svg + '<div class="nd-leg">' + leg + '</div><div class="nd-s">' + (st.kind === 'aud' ? 'Audio: downloads plus YouTube' : 'Video: Blue Billywig') + ' \u00b7 geselecteerde titels samen ' + nl.format(tot) + ' in deze periode</div>';
+    const pager = !monthly() && st.mode === 'mon' ? '<span class="nd-seg"><button data-act="mprev">\u2190</button><button class="on" style="pointer-events:none">' + MON[st.mi] + '</button><button data-act="mnext">\u2192</button></span>' : '';
+    const modeSeg = monthly() ? '' : '<span class="nd-seg"><button class="' + (st.mode === 'year' ? 'on' : '') + '" data-act="mode" data-v="year">Jaar</button><button class="' + (st.mode === 'mon' ? 'on' : '') + '" data-act="mode" data-v="mon">Maand</button></span>';
+    return top + modeSeg + pager + '</div><div style="position:relative">' + svg + '</div><div class="nd-leg">' + leg + '</div><div class="nd-s">' + (st.kind === 'aud' ? 'Audio: downloads plus YouTube' : 'Video 2026: maandcijfers uit het OKR-document (Blue Billywig plus YouTube)') + ' \u00b7 geselecteerde titels samen ' + nl.format(tot) + ' in deze periode</div>';
   }
+  function chartHover(e) {
+    const g = window.__dashGeom, svg = document.getElementById('dashSvg'); if (!g || !svg) return;
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * (g.W / r.width);
+    let bi = 0, bd = 1e9; g.weeks.forEach((w, i) => { const d = Math.abs(g.x(i) - px); if (d < bd) { bd = d; bi = i; } });
+    const w = g.weeks[bi], cx = g.x(bi), line = document.getElementById('dashX'); line.setAttribute('x1', cx); line.setAttribute('x2', cx); line.style.display = '';
+    const rows = g.vis.filter((s) => s.w[w] != null).sort((a, b) => b.w[w] - a.w[w]);
+    document.getElementById('dashDots').innerHTML = rows.map((s) => '<circle cx="' + cx + '" cy="' + g.y(s.w[w]) + '" r="4" fill="' + s.c + '" stroke="#0a0f1e" stroke-width="2"/>').join('');
+    const tip = document.getElementById('dashTip'); tip.classList.remove('hidden');
+    tip.innerHTML = '<div class="tt-week">' + g.lab(w) + '</div>' + rows.map((s) => '<div class="tt-src"><span><i class="src-dot" style="background:' + s.c + '"></i>' + esc(s.n) + '</span><b class="tt-num">' + nl.format(s.w[w]) + '</b></div>').join('');
+    const pxr = (cx / g.W) * r.width, tw = tip.offsetWidth || 240; tip.style.left = (pxr + 14 + tw > r.width ? Math.max(0, pxr - 14 - tw) : pxr + 14) + 'px'; tip.style.top = '4px';
+  }
+  function chartLeave() { const l = document.getElementById('dashX'); if (l) l.style.display = 'none'; const d = document.getElementById('dashDots'); if (d) d.innerHTML = ''; const t = document.getElementById('dashTip'); if (t) t.classList.add('hidden'); }
+  view.addEventListener('mousemove', (e) => { if (e.target.closest && e.target.closest('#dashSvg')) chartHover(e); });
+  view.addEventListener('mouseleave', chartLeave, true);
 
   const TITLES = { okr: 'OKR-stand', att: 'Eerst kijken: aandacht nodig', rem: 'Herinneringen voor jou', chart: 'Views per week' };
   const FLEX = { okr: '1 1 300px', att: '1 1 480px', rem: '1 1 300px', chart: '1 1 100%' };

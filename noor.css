@@ -22,3 +22,11 @@ a{color:var(--accent)}
 @media(max-width:700px){header{flex-wrap:wrap;gap:8px}.header-actions{flex-wrap:wrap}.wrap{padding-left:12px!important;padding-right:12px!important}button,.top-nav-btn{min-height:40px}}
 .nd-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}
 .nd-bar i{display:block;height:100%;background:linear-gradient(90deg,#22d3c5,#4c9aff);transition:width .4s}
+
+.chart-tooltip{font-size:13px;line-height:1.4;padding:10px 12px;min-width:230px;border-radius:10px;background:#141c33;border:1px solid rgba(255,255,255,.16)}
+.chart-tooltip .tt-week{font-size:14px;margin-bottom:4px}
+.chart-tooltip .tt-src{padding:6px 0}
+#compareChartTooltip .tt-src,#dashTip .tt-src{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.chart-tooltip .tt-src+.tt-src{border-top:.5px solid rgba(255,255,255,.12)}
+.chart-tooltip .src-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.chart-tooltip .tt-num{margin-left:0}
