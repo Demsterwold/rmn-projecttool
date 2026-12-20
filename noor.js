@@ -80,7 +80,7 @@
         sbSelect('projects', 'select=id,name'),
         sbSelect('project_steps', 'status=neq.done&select=id,project_id,track,step_name,due_date&order=due_date.asc.nullslast'),
         sbSelect('personal_todos', 'select=*&order=order_num.asc'),
-        sbSelect('live_shows', 'select=id,name&order=name.asc'),
+        sbSelect('live_shows', 'select=id,name,audio_type&order=name.asc'),
         sbSelect('show_stats', 'year=eq.' + st.year + '&select=show_id,week_number,downloads,youtube_views,bb_views&order=week_number.asc').catch(() => [])
       ]);
       let okr = null; try { okr = window.__noorOkrSummary ? await window.__noorOkrSummary() : null; } catch (e) {}
@@ -134,14 +134,15 @@
   const colorOf = (n) => (window.noorColor ? window.noorColor(n) : PAL[0]);
   function chartData() {
     let shows;
-    if (st.kind === 'vid') {
-      if (!monthly()) return [];
+    const isVid = (s) => s.audio_type === 'video';
+    if (st.kind === 'vid' && monthly()) {
       shows = (DATA.video || []).map((b) => { const w = {}; b.m.forEach((v, i) => { if (v != null) w[i + 1] = v; }); return { id: b.n, n: b.n, w }; });
     } else {
-      const val = (r) => (Number(r.downloads) || 0) + (Number(r.youtube_views) || 0);
+      const vid = st.kind === 'vid';
+      const val = (r) => vid ? (Number(r.youtube_views) || 0) + (Number(r.bb_views) || 0) : (Number(r.downloads) || 0) + (Number(r.youtube_views) || 0);
       const by = {};
       DATA.stats.forEach((r) => { (by[r.show_id] = by[r.show_id] || {})[r.week_number] = val(r); });
-      shows = DATA.shows.map((s) => ({ id: s.id, n: s.name, w: by[s.id] || {} }));
+      shows = DATA.shows.filter((s) => isVid(s) === vid).map((s) => ({ id: s.id, n: s.name, w: by[s.id] || {} }));
     }
     shows = shows.filter((s) => Object.values(s.w).some((v) => v > 0));
     shows.sort((a, b) => sum(b) - sum(a)); shows.forEach((s) => { s.c = colorOf(s.n); });
@@ -152,7 +153,7 @@
   function chartHtml() {
     const shows = chartData(); const key = st.kind + (monthly() ? 'm' : '');
     const top = '<div style="display:flex;flex-wrap:wrap;gap:6px 0">' + '<span class="nd-seg">' + [2025, 2026, 2027].filter((y) => y <= Math.max(2026, new Date().getFullYear())).map((y) => '<button class="' + (st.year === y ? 'on' : '') + '" data-act="year" data-v="' + y + '">' + y + '</button>').join('') + '</span>' + '<span class="nd-seg"><button class="' + (st.kind === 'aud' ? 'on' : '') + '" data-act="kind" data-v="aud">Audio</button><button class="' + (st.kind === 'vid' ? 'on' : '') + '" data-act="kind" data-v="vid">Video</button></span>';
-    if (!shows.length) return top + '</div><p class="nd-s">' + (st.kind === 'vid' ? (st.year === 2026 ? 'Nog geen videocijfers: upload de OKR-Excel onder OKR.' : 'Video wordt vanaf 2027 per week gevolgd. Nog geen weekcijfers.') : 'Nog geen weekcijfers in deze categorie.') + '</p>';
+    if (!shows.length) return top + '</div><p class="nd-s">' + (st.kind === 'vid' ? (st.year === 2026 ? 'Nog geen videocijfers: upload de OKR-Excel onder OKR.' : 'Nog geen weekcijfers voor video in dit jaar. Voeg onder Cijfers, tab Video, een videoformat toe en vul de weekcijfers in.') : 'Nog geen weekcijfers in deze categorie.') + '</p>';
     if (!st.hid[key]) st.hid[key] = shows.slice(5).map((s) => s.n);
     const weeks = []; if (monthly()) { for (let m = 1; m <= 12; m++) weeks.push(m); } else { for (let w = 1; w <= 53; w++) { if (st.mode === 'year' || weekMonth(w) === st.mi) weeks.push(w); } }
     const vis = shows.filter((s) => st.hid[key].indexOf(s.n) < 0);
@@ -168,7 +169,7 @@
     const tot = vis.reduce((a, s) => a + weeks.reduce((b, w) => b + (s.w[w] || 0), 0), 0);
     const pager = !monthly() && st.mode === 'mon' ? '<span class="nd-seg"><button data-act="mprev">\u2190</button><button class="on" style="pointer-events:none">' + MON[st.mi] + '</button><button data-act="mnext">\u2192</button></span>' : '';
     const modeSeg = monthly() ? '' : '<span class="nd-seg"><button class="' + (st.mode === 'year' ? 'on' : '') + '" data-act="mode" data-v="year">Jaar</button><button class="' + (st.mode === 'mon' ? 'on' : '') + '" data-act="mode" data-v="mon">Maand</button></span>';
-    return top + modeSeg + pager + '</div><div style="position:relative">' + svg + '</div><div class="nd-leg">' + leg + '</div><div class="nd-s">' + (st.kind === 'aud' ? 'Audio: downloads plus YouTube' : 'Video 2026: maandcijfers uit het OKR-document (Blue Billywig plus YouTube)') + ' \u00b7 geselecteerde titels samen ' + nl.format(tot) + ' in deze periode</div>';
+    return top + modeSeg + pager + '</div><div style="position:relative">' + svg + '</div><div class="nd-leg">' + leg + '</div><div class="nd-s">' + (st.kind === 'aud' ? 'Audio: downloads plus YouTube' : (monthly() ? 'Video 2026: maandcijfers uit het OKR-document (Blue Billywig plus YouTube)' : 'Video: Blue Billywig plus YouTube per week')) + ' \u00b7 geselecteerde titels samen ' + nl.format(tot) + ' in deze periode</div>';
   }
   function chartHover(e) {
     const g = window.__dashGeom, svg = document.getElementById('dashSvg'); if (!g || !svg) return;
