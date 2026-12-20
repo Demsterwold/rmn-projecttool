@@ -560,7 +560,7 @@
   <div id="detailView" class="hidden"></div>
   <div id="showDetailView" class="hidden"></div>
 </div>
-<div class="build-tag">Noor fase 12c · 2026-12-19</div>
+<div class="build-tag">Noor fase 13 · 2026-12-19</div>
 <div id="modalRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -1364,9 +1364,9 @@ function renderStatsChart(stats, audioType) {
       ${yGridLines}
       ${zones}
       ${dashedLines}
-      <polyline points="${dlPts}" fill="none" stroke="var(--accent)" stroke-width="1.5" opacity="0.55"/>
-      <polyline points="${ytPts}" fill="none" stroke="#c05fd1" stroke-width="1.5" opacity="0.55"/>
-      <polyline points="${combPts}" fill="none" stroke="#f4f1ea" stroke-width="2.5"/>
+      <polyline points="${dlPts}" fill="none" stroke="var(--accent)" stroke-width="1.25" opacity="0.55"/>
+      <polyline points="${ytPts}" fill="none" stroke="#c05fd1" stroke-width="1.25" opacity="0.55"/>
+      <polyline points="${combPts}" fill="none" stroke="#f4f1ea" stroke-width="1.75"/>
       ${stats.map((s,i)=>`<circle cx="${xFor(i)}" cy="${yFor(combinedOf(s))}" r="3" fill="#f4f1ea"/>`).join('')}
       ${xLabels}
       <g id="chartCrosshair" style="display:none;">
@@ -2078,6 +2078,14 @@ async function loadLiveShows() {
   }
 }
 const CHART_LINE_COLORS = ['#22d3c5', '#8b7cf6', '#f5a524', '#4c9aff', '#ef6f6c', '#7bd88f', '#e879b9', '#d6c9a8', '#2aa198', '#f08a4b', '#6dd3f0', '#c8b6ff'];
+// Vaste kleur per titel (op naam), overal in de tool dezelfde. Onbekende titels krijgen een stabiele kleur uit hun naam.
+const NOOR_FIXED_COLORS = [['liefde', '#ef6f6c'], ['voorkennis', '#f5a524'], ['ew politiek', '#8b7cf6'], ['paddockpraat', '#4c9aff'], ['formule 1', '#4c9aff'], ['familiebreuken', '#e879b9'], ['gaslighting', '#e879b9'], ['schaatsen', '#22d3c5'], ['gezond gesprek', '#7bd88f'], ['fiets', '#d6c9a8'], ['notenkrakers', '#f08a4b'], ['helden', '#6dd3f0']];
+window.noorColor = function (name) {
+  const n = String(name || '').toLowerCase();
+  for (const [k, c] of NOOR_FIXED_COLORS) if (n.indexOf(k) >= 0) return c;
+  let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+  return 'hsl(' + (h % 360) + ',62%,64%)';
+};
 function cmpYear() { return window.__noorYear || Math.max(2026, new Date().getFullYear()); }
 // ---- Vergelijkingsgrafiek lopende podcasts (zelfde stijl als grafiek per podcast) ----
 function cmpState() {
@@ -2086,8 +2094,8 @@ function cmpState() {
 }
 function cmpShowColor(showId) {
   const shows = window.__comparisonShows || [];
-  const i = Math.max(0, shows.findIndex(s => s.id === showId));
-  return CHART_LINE_COLORS[i % CHART_LINE_COLORS.length];
+  const sh = shows.find(s => s.id === showId);
+  return window.noorColor(sh ? sh.name : showId);
 }
 // Week hoort bij de maand waarin de donderdag van die ISO-week valt
 function weekMonthKey(year, week) {
@@ -2172,12 +2180,12 @@ function renderComparisonChartSvg(stats, shows) {
   const span = maxWeek - minWeek + 1;
   const xStep = span <= 14 ? 1 : (span <= 28 ? 2 : 4);
   let xLabels = '';
-  for (let w = minWeek; w <= maxWeek; w += xStep) xLabels += `<text x="${xFor(w)}" y="${padT+plotH+16}" text-anchor="middle" font-size="9" fill="var(--text-faint)">wk ${w}</text>`;
+  for (let w = minWeek; w <= maxWeek; w += xStep) xLabels += `<text x="${xFor(w)}" y="${padT+plotH+16}" text-anchor="middle" font-size="9" fill="var(--text-faint)">${window.__noorLabel ? window.__noorLabel(w) : 'wk ' + w}</text>`;
   const lines = showIds.map(showId => {
     const color = cmpShowColor(showId);
     const pts = byShow[showId].map(s => [xFor(s.week_number), yFor(combinedOf(s))]);
-    if (pts.length === 1) return `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="2.5" fill="${color}"/>`;
-    return `<path d="${smoothPath(pts, 0.3)}" fill="none" stroke="${color}" stroke-width="2" stroke-opacity="0.85" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (pts.length === 1) return `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="3" fill="${color}"/>`;
+    return `<path d="${smoothPath(pts, 0.3)}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
   }).join('');
   return `
     <svg viewBox="0 0 ${width} ${height}" id="compareChartSvg" class="stats-chart-svg" onmousemove="handleCompareChartHover(event)" onmouseleave="hideCompareChartHover()">
@@ -2205,12 +2213,12 @@ function handleCompareChartHover(evt) {
   line.setAttribute('x1', cx); line.setAttribute('x2', cx);
   const rows = geom.showIds.map(id => ({ id, match: geom.byShow[id].find(s => s.week_number === nearestWeek) })).filter(r => r.match)
     .sort((a, b) => geom.combinedOf(b.match) - geom.combinedOf(a.match));
-  let html = `<div class="tt-week">wk ${nearestWeek}</div>`, dots = '';
+  let html = `<div class="tt-week">${window.__noorLabel ? window.__noorLabel(nearestWeek) : 'wk ' + nearestWeek}</div>`, dots = '';
   rows.forEach(({ id, match }) => {
     const color = cmpShowColor(id);
     const name = geom.showMap[id] ? geom.showMap[id].name : id;
-    html += `<div class="tt-src">${srcDot(color)}${escapeHtml(name)} <b class="tt-num">${geom.combinedOf(match).toLocaleString('nl-NL')}</b></div>`;
-    dots += `<circle cx="${cx}" cy="${geom.yFor(geom.combinedOf(match))}" r="3" fill="${color}" stroke="var(--bg)" stroke-width="1.5"/>`;
+    html += `<div class="tt-src"><span>${srcDot(color)}${escapeHtml(name)}</span><b class="tt-num">${geom.combinedOf(match).toLocaleString('nl-NL')}</b></div>`;
+    dots += `<circle cx="${cx}" cy="${geom.yFor(geom.combinedOf(match))}" r="4" fill="${color}" stroke="var(--bg)" stroke-width="2"/>`;
   });
   document.getElementById('compareHoverDots').innerHTML = dots;
   const tooltip = document.getElementById('compareChartTooltip');
