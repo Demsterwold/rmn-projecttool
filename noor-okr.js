@@ -51,24 +51,43 @@
     const last = (arr) => { let i = 11; while (i >= 0 && !arr[i]) i--; return i; };
     return { pm, vm, pl: last(pm), vl: last(vm) };
   }
-  function summarize(S) {
+  // Live cijfers uit Noor (weekcijfers per titel). Maand van een ISO-week = maand van de donderdag.
+  function weekMonth(y, w) { const j4 = new Date(Date.UTC(y, 0, 4)); const dow = j4.getUTCDay() || 7; const th = new Date(j4.getTime() + ((w - 1) * 7 - (dow - 1) + 3) * 86400000); return th.getUTCMonth(); }
+  async function liveStats() {
+    let rows = []; try { rows = await sbSelect('show_stats', 'select=week_number,downloads,youtube_views,bb_views&year=eq.2026&limit=5000'); } catch (e) { return null; }
+    const dl = Array(12).fill(0), yt = Array(12).fill(0), bb = Array(12).fill(0); let lastWeek = 0;
+    rows.forEach((r) => { const m = weekMonth(2026, r.week_number); dl[m] += r.downloads || 0; yt[m] += r.youtube_views || 0; bb[m] += r.bb_views || 0; if ((r.downloads || r.youtube_views || r.bb_views) && r.week_number > lastWeek) lastWeek = r.week_number; });
+    return { dl, yt, bb, lastWeek };
+  }
+  function standen(S, L) {
     const c = compute(S);
-    const rows = S.krs.map((k) => { let stand = null; const doel = num(k.q4);
-      if (k.n === '2') stand = tot(c.vm, 9, 12); else if (k.n === '3') stand = tot(c.pm, 0, 12); else stand = num(k.stand);
-      return { label: k.label, stand, doel: typeof k.q4 === 'number' ? k.q4 : k.q4, pct: stand != null && doel ? Math.round(stand / doel * 100) : null }; });
+    // KR3: podcastbereik = downloads + YouTube over heel 2026, uit de weekcijfers in Noor (Excel alleen als Noor niets heeft)
+    let kr3 = tot(c.pm, 0, 12), n3 = 'Uit de Excel (Noor heeft nog geen weekcijfers)';
+    if (L && L.lastWeek) { kr3 = tot(L.dl, 0, 12) + tot(L.yt, 0, 12); n3 = 'Downloads plus YouTube, week 1 t/m ' + L.lastWeek + ' uit Noor (zelfde cijfers als onder Cijfers)'; }
+    // KR2: videobereik Q4. Excel bevat ook video buiten de podcasts, Noor alleen de titels die daar staan. Dus: Excel-maanden blijven staan, maanden daarna vult Noor aan.
+    let kr2 = tot(c.vm, 9, 12), n2 = 'Okt t/m ' + MONTHS[Math.max(c.vl, 9)] + ' uit de Excel (alle video)';
+    if (L) { let extra = 0, first = Math.max(c.vl + 1, 9); for (let m = first; m < 12; m++) extra += (L.yt[m] || 0) + (L.bb[m] || 0); if (extra > 0) { kr2 += extra; n2 += ' plus ' + MONTHS[first] + ' uit Noor-weekcijfers (alleen titels in Noor, dus een ondergrens)'; } }
+    return { kr2, n2, kr3, n3, c };
+  }
+  function summarize(S, L) {
+    const st = standen(S, L);
+    const rows = S.krs.map((k) => { let stand = null, note = ''; const doel = num(k.q4);
+      if (k.n === '2') { stand = st.kr2; note = st.n2; } else if (k.n === '3') { stand = st.kr3; note = st.n3; } else stand = num(k.stand);
+      return { label: k.label, stand, note, doel: typeof k.q4 === 'number' ? k.q4 : k.q4, pct: stand != null && doel ? Math.round(stand / doel * 100) : null }; });
     return { rows, when: new Date(S.uploaded_at).toLocaleDateString('nl-NL') };
   }
-  window.__noorOkrSummary = async function () { const r = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1'); return r[0] ? summarize(r[0]) : null; };
+  window.__noorOkrSummary = async function () { const r = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1'); return r[0] ? summarize(r[0], await liveStats()) : null; };
   async function load() {
     view.innerHTML = '<div class="state-msg">Laden\u2026</div>';
     try {
       const rows = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1');
       let notes = []; try { notes = await sbSelect('okr_notes', 'select=*&order=created_at.desc&limit=8'); } catch (e) {}
       try { const td = new Date().toISOString().slice(0, 10); A.people = [{ id: 'me', name: 'Ik', capacity: 36 }].concat((await sbSelect('team_members', 'select=id,name,is_manager,capacity,active_to&order=order_num.asc')).filter((p) => !p.is_manager && !(p.active_to && p.active_to <= td))); A.list = await sbSelect('format_assignments', 'select=*&order=created_at.asc'); } catch (e) { A.people = []; A.list = []; }
+      A.live = await liveStats();
       draw(rows[0] || null, notes);
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon OKR niet laden (' + esc(e.message) + ').</div>'; }
   }
-  const A = { people: [], list: [], add: null };
+  const A = { people: [], list: [], add: null, live: null };
   const fkey = (f) => (f.brand || '') + '|' + f.format;
   function fmtRow(f) {
     const k = fkey(f), mine = A.list.filter((x) => x.format_key === k); const nm = (id) => (A.people.find((p) => p.id === id) || {}).name || '?';
@@ -85,12 +104,12 @@
     let h = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0;font-size:20px">OKR</h2><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>';
     if (!S) h += '<div class="nd-card"><p>Nog geen OKR-bestand. Upload de Excel van deze periode. Noor bewaart alleen de cijfers, niet het bestand zelf.</p></div>';
     else {
-      const c = compute(S); const when = new Date(S.uploaded_at).toLocaleDateString('nl-NL');
+      const c = compute(S); const SD = standen(S, A.live); const when = new Date(S.uploaded_at).toLocaleDateString('nl-NL');
       h += '<div class="nd-card" style="margin-bottom:14px"><div class="nd-s">Bijgewerkt op ' + when + ' \u00b7 ' + esc(S.filename || '') + '</div><div style="margin-top:6px">' + esc(S.objective) + '</div></div><div class="nd-grid">';
       S.krs.forEach((k) => {
         let stand = null, doel = num(k.q4), note = '';
-        if (k.n === '2') { stand = tot(c.vm, 9, 12); note = 'Okt t/m ' + MONTHS[c.vl] + ' (alle platforms, Q4)'; }
-        else if (k.n === '3') { stand = tot(c.pm, 0, 12); note = 'Jan t/m ' + MONTHS[c.pl] + ' (alle platforms, cumulatief)'; }
+        if (k.n === '2') { stand = SD.kr2; note = SD.n2; }
+        else if (k.n === '3') { stand = SD.kr3; note = SD.n3; }
         else { stand = num(k.stand); note = stand == null ? 'Stand is niet ingevuld in de Excel' : ''; }
         const p = stand != null && doel ? Math.round(stand / doel * 100) : null;
         h += '<section class="nd-card" style="flex:1 1 300px"><div class="nd-s">' + esc(k.label) + '</div><div style="font-size:26px;font-weight:700;margin:6px 0">' + (stand != null ? nl.format(stand) : 'Leeg') + '</div><div class="nd-s">Doel Q4: ' + esc(typeof k.q4 === 'number' ? nl.format(k.q4) : k.q4) + (k.goal != null ? ' \u00b7 einddoel ' + esc(typeof k.goal === 'number' ? nl.format(k.goal) : k.goal) : '') + '</div>' + (p != null ? '<div style="height:8px;border-radius:99px;background:rgba(255,255,255,.1);margin:10px 0"><div style="height:8px;border-radius:99px;background:#22d3c5;width:' + Math.min(100, p) + '%"></div></div><div class="nd-s">' + p + '% van het Q4-doel</div>' : '') + (note ? '<div class="nd-s" style="margin-top:6px">' + esc(note) + '</div>' : '') + '</section>';
