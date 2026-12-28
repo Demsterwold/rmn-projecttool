@@ -154,7 +154,7 @@
     const shows = chartData(); const key = st.kind + (monthly() ? 'm' : '');
     const top = '<div style="display:flex;flex-wrap:wrap;gap:6px 0">' + '<span class="nd-seg">' + [2025, 2026, 2027].filter((y) => y <= Math.max(2026, new Date().getFullYear())).map((y) => '<button class="' + (st.year === y ? 'on' : '') + '" data-act="year" data-v="' + y + '">' + y + '</button>').join('') + '</span>' + '<span class="nd-seg"><button class="' + (st.kind === 'aud' ? 'on' : '') + '" data-act="kind" data-v="aud">Audio</button><button class="' + (st.kind === 'vid' ? 'on' : '') + '" data-act="kind" data-v="vid">Video</button></span>';
     if (!shows.length) return top + '</div><p class="nd-s">' + (st.kind === 'vid' ? (st.year === 2026 ? 'Nog geen videocijfers: upload de OKR-Excel onder OKR.' : 'Nog geen weekcijfers voor video in dit jaar. Voeg onder Cijfers, tab Video, een videoformat toe en vul de weekcijfers in.') : 'Nog geen weekcijfers in deze categorie.') + '</p>';
-    if (!st.hid[key]) st.hid[key] = shows.slice(5).map((s) => s.n);
+    if (!st.hid[key]) st.hid[key] = shows.slice(5).filter((s) => !/schaatsen|liefde/i.test(s.n)).map((s) => s.n);
     const weeks = []; if (monthly()) { for (let m = 1; m <= 12; m++) weeks.push(m); } else { for (let w = 1; w <= 53; w++) { if (st.mode === 'year' || weekMonth(w) === st.mi) weeks.push(w); } }
     const vis = shows.filter((s) => st.hid[key].indexOf(s.n) < 0);
     let max = 1; vis.forEach((s) => weeks.forEach((w) => { if ((s.w[w] || 0) > max) max = s.w[w]; }));
