@@ -93,3 +93,19 @@
     };
   }
 })();
+
+// Vangnet: elke dunne balk met een oude vaste kleur in de opmaak (turquoise of blauw) neemt automatisch de kleur van de gekozen set over.
+(function () {
+  const OLD = /#22d3c5|#4c9aff|#2aa198/i;
+  let t = null;
+  function fix() {
+    t = null;
+    document.querySelectorAll('[style*="background"]').forEach((el) => {
+      const s = el.getAttribute('style') || '';
+      if (!OLD.test(s) || el.offsetHeight === 0 || el.offsetHeight > 12) return;
+      el.style.background = 'var(--accent)';
+    });
+  }
+  new MutationObserver(() => { if (!t) t = setTimeout(fix, 60); }).observe(document.body, { childList: true, subtree: true });
+  fix();
+})();

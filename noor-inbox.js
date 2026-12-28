@@ -27,7 +27,7 @@
 
   function viewInput(text, err) {
     box.innerHTML = '<h3>Inbox</h3><div class="ni-sub">Plak hier alleen de tekst van een mail of notitie. Noor bewaart de ruwe tekst niet, alleen samenvatting, besluiten en actiepunten.</div>' +
-      '<textarea id="niText" placeholder="Plak de mailtekst hier\u2026" style="margin-top:10px">' + esc(text) + '</textarea>' + (err ? '<div style="color:#f1a5a2;margin-top:8px;font-size:13px">' + esc(err) + '</div>' : '') +
+      '<textarea id="niText" placeholder="Plak de mailtekst hier\u2026" style="margin-top:10px">' + esc(text) + '</textarea>' + (err ? '<div style="color:var(--red-fg);margin-top:8px;font-size:13px">' + esc(err) + '</div>' : '') +
       '<div class="ni-row"><button class="primary" id="niGo">Verwerk door Noor</button><button class="ghost" id="niX">Annuleren</button></div>';
     $('niX').onclick = close; $('niGo').onclick = run;
   }
@@ -63,7 +63,7 @@
       ask = '<div class="ni-ask"><b>Nieuw project</b><div class="ni-row"><input id="niName" value="' + esc(newName) + '" style="flex:1;min-width:200px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px"><button class="ghost" id="niBack">Toch niet nieuw</button></div><div class="ni-sub" style="margin-top:6px">Er wordt pas een pagina aangemaakt als je op Opslaan klikt.</div></div>';
     } else ask = '<div class="ni-sec"><b>Project</b>' + esc(pname) + ' <button class="nd-link" id="niChg">wijzigen</button></div>';
     const ok = dest === 'bila' ? !!bilaP : dest === 'okr' ? true : (pid || newName);
-    box.innerHTML = '<h3>' + esc(R.title) + '</h3>' + (msg ? '<div style="color:#7fd99a;margin:6px 0">' + esc(msg) + '</div>' : '') +
+    box.innerHTML = '<h3>' + esc(R.title) + '</h3>' + (msg ? '<div style="color:var(--green-fg);margin:6px 0">' + esc(msg) + '</div>' : '') +
       '<div class="ni-sec"><b>Samenvatting</b>' + esc(R.summary) + '</div><div class="ni-sec"><b>Besluiten</b>' + li(R.decisions || []) + '</div><div class="ni-sec"><b>Actiepunten</b>' + li(acts) + '</div>' + destSel +
       ((R.reminders || []).length ? '<div class="ni-sec"><b>Herinneringen voor jou</b>' + li(R.reminders) + '</div>' : '') + ask +
       '<div class="ni-row"><button class="primary" id="niSave"' + (ok ? '' : ' disabled') + '>Opslaan</button><button class="ghost" id="niBk">Terug naar tekst</button><button class="ghost" id="niX">Verwerp</button></div>';
@@ -97,7 +97,7 @@
         if (dest === 'bila') await toBila(bilaP); else await toOkr();
         if (dest === 'bila' && xo) await toOkr(); if (dest === 'okr' && xb && bilaP) await toBila(bilaP);
         for (const rm of (R.reminders || [])) await sbInsert('personal_todos', [{ id: uid('pt'), text: rm, category: 'overig', order_num: Date.now() % 1000000, subtasks: [] }]);
-        R = null; viewInput(''); box.insertAdjacentHTML('afterbegin', '<div style="color:#7fd99a;margin-bottom:8px">Opgeslagen. Plak gerust de volgende.</div>');
+        R = null; viewInput(''); box.insertAdjacentHTML('afterbegin', '<div style="color:var(--green-fg);margin-bottom:8px">Opgeslagen. Plak gerust de volgende.</div>');
         return;
       }
       if (xo) await toOkr(); if (xb && bilaP) await toBila(bilaP);
@@ -115,7 +115,7 @@
       }
       for (const rm of (R.reminders || [])) await sbInsert('personal_todos', [{ id: uid('pt'), text: rm, category: 'overig', order_num: Date.now() % 1000000, subtasks: [] }]);
       R = null; viewInput('');
-      box.insertAdjacentHTML('afterbegin', '<div style="color:#7fd99a;margin-bottom:8px">Opgeslagen. Plak gerust de volgende.</div>');
+      box.insertAdjacentHTML('afterbegin', '<div style="color:var(--green-fg);margin-bottom:8px">Opgeslagen. Plak gerust de volgende.</div>');
       if (!$('dashView').classList.contains('hidden') && window.showDashboard) window.showDashboard(true);
     } catch (e) {
       const m = String(e.message || e); alert(/project_updates|relation/i.test(m) ? 'Eenmalig nodig in Supabase: voer noor-fase-2.sql uit.' : 'Opslaan lukte niet: ' + m); b.disabled = false; b.textContent = 'Opslaan';
