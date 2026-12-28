@@ -46,7 +46,7 @@
   }
   function capBar(total, cap) {
     const pc = Math.round(total / cap * 100), over = total > cap;
-    return '<div style="margin-top:10px"><div style="display:flex;justify-content:space-between" class="nd-s"><span>Werkweek</span><span><b style="color:' + (over ? '#f5a524' : 'var(--text)') + '">' + (Math.round(total * 10) / 10) + '</b> van ' + cap + ' uur \u00b7 ' + pc + '%' + (over ? ' (te veel)' : '') + '</span></div><div style="height:8px;border-radius:99px;background:rgba(255,255,255,.10);margin-top:4px;overflow:hidden"><div style="height:8px;border-radius:99px;background:' + (over ? '#f5a524' : 'linear-gradient(90deg,#22d3c5,#4c9aff)') + ';width:' + Math.min(100, pc) + '%"></div></div></div>';
+    return '<div style="margin-top:10px"><div style="display:flex;justify-content:space-between" class="nd-s"><span>Werkweek</span><span><b style="color:' + (over ? 'var(--orange)' : 'var(--text)') + '">' + (Math.round(total * 10) / 10) + '</b> van ' + cap + ' uur \u00b7 ' + pc + '%' + (over ? ' (te veel)' : '') + '</span></div><div style="height:8px;border-radius:99px;background:var(--panel-hover);margin-top:4px;overflow:hidden"><div style="height:8px;border-radius:99px;background:' + (over ? 'var(--orange)' : 'var(--accent)') + ';width:' + Math.min(100, pc) + '%"></div></div></div>';
   }
   function hoursCard(p) {
     const mine = S.hours.filter((h) => h.person_id === p.id); const total = mine.reduce((s, h) => s + Number(h.hours || 0), 0);

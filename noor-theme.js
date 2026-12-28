@@ -19,8 +19,8 @@
       l: { bg: '#F8F4F7', sf: '#FFFFFF', bd: '#E6DCE3', tx: '#0D1821', mu: '#5E6B7A', hv: '#EADFE7', a: '#344966', ah: '#263650', at: '#FFFFFF', as: '#F8E7F1', am: '#E6AACE', ax: '#344966', hl: '#344966', hlt: '#FFFFFF' },
       d: { bg: '#0D1821', sf: '#14212E', bd: '#243447', tx: '#F3EEF2', mu: '#98A6B5', hv: '#1D2E40', a: '#E6AACE', ah: '#EFC2DD', at: '#0D1821', as: 'rgba(230,170,206,.14)', am: 'rgba(230,170,206,.4)', ax: '#E6AACE', hl: '#E6AACE', hlt: '#0D1821' } }
   };
-  var KEY = 'noor_theme_v1';
-  var st = { theme: 'dark', set: 'neon' };
+  var KEY = 'noor_theme_v2';
+  var st = { theme: 'dark', set: 'linnen' };
   try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && A[s.set] && Z[s.theme]) st = s; } catch (e) {}
   function apply() {
     var dk = st.theme === 'dark', T = Z[st.theme], P = A[st.set][dk ? 'd' : 'l'];

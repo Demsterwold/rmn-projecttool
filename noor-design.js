@@ -39,17 +39,18 @@
   const view = document.createElement('div'); view.className = 'nz-view'; view.id = 'nzView';
   const names = Object.keys(T.sets);
   const swBg = (k) => { const s = T.sets[k].sw; return s.length > 1 ? 'linear-gradient(135deg,' + s[0] + ' 50%,' + s[1] + ' 50%)' : s[0]; };
-  view.innerHTML = '<div class="nz-lbl">Weergave</div><div class="nz-seg"><button data-th="light">Licht</button><button data-th="dark">Donker</button></div>' +
-    '<div class="nz-sw">' + names.map((k) => '<button data-set="' + k + '" title="' + T.sets[k].n + '" aria-label="' + T.sets[k].n + '" style="background:' + swBg(k) + '"></button>').join('') + '</div><div class="nz-setname"></div>';
+  view.innerHTML = '<button class="nz-toggle" id="nzToggle" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span class="nz-l">Weergave</span><span class="nz-name"></span></button><div class="nz-panel"><div class="nz-seg"><button data-th="light">Licht</button><button data-th="dark">Donker</button></div>' +
+    '<div class="nz-sw">' + names.map((k) => '<button data-set="' + k + '" title="' + T.sets[k].n + '" aria-label="' + T.sets[k].n + '" style="background:' + swBg(k) + '"></button>').join('') + '</div></div>';
   nav.appendChild(view);
   function paintView() {
     const s = T.state();
     view.querySelectorAll('[data-th]').forEach((b) => b.classList.toggle('on', b.dataset.th === s.theme));
     view.querySelectorAll('[data-set]').forEach((b) => b.classList.toggle('on', b.dataset.set === s.set));
-    view.querySelector('.nz-setname').textContent = 'Kleurenset: ' + T.sets[s.set].n;
+    view.querySelector('.nz-name').textContent = T.sets[s.set].n;
   }
   view.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'nzToggle') { const o = view.classList.toggle('open'); b.setAttribute('aria-expanded', o); return; }
     if (b.dataset.th) T.set({ theme: b.dataset.th }); else if (b.dataset.set) T.set({ set: b.dataset.set });
   });
   document.addEventListener('noor-theme', () => {
