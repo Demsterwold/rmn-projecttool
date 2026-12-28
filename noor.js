@@ -161,10 +161,10 @@
     const W = 900, H = 260, L = 46, B = 24, T = 10, R = 10; const x = (i) => L + (weeks.length > 1 ? i * (W - L - R) / (weeks.length - 1) : 0); const y = (v) => T + (H - T - B) * (1 - v / max);
     window.__dashGeom = { weeks, vis, x, y, W, lab };
     let svg = '<svg id="dashSvg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" role="img" aria-label="Views per ' + (monthly() ? 'maand' : 'week') + '">';
-    for (let g = 0; g <= 4; g++) { const v = max * g / 4; svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#1d2842"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="#8b8f99">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>'; }
-    weeks.forEach((w, i) => { if (weeks.length <= 12 || i % 4 === 0) svg += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#8b8f99">' + lab(w) + '</text>'; });
+    for (let g = 0; g <= 4; g++) { const v = max * g / 4; svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--border)"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="var(--text-dim)">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>'; }
+    weeks.forEach((w, i) => { if (weeks.length <= 12 || i % 4 === 0) svg += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="var(--text-dim)">' + lab(w) + '</text>'; });
     vis.forEach((s) => { const pts = weeks.filter((w) => s.w[w] != null).map((w) => [x(weeks.indexOf(w)), y(s.w[w])]); if (pts.length > 1) svg += '<path d="' + smoothPath(pts, 0.3) + '" fill="none" stroke="' + s.c + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'; else if (pts.length) svg += '<circle cx="' + pts[0][0] + '" cy="' + pts[0][1] + '" r="3" fill="' + s.c + '"/>'; });
-    svg += '<line id="dashX" y1="' + T + '" y2="' + (H - B) + '" stroke="#8b8f99" stroke-dasharray="3 3" opacity=".5" style="display:none"/><g id="dashDots"></g></svg><div id="dashTip" class="chart-tooltip hidden"></div>';
+    svg += '<line id="dashX" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--text-dim)" stroke-dasharray="3 3" opacity=".5" style="display:none"/><g id="dashDots"></g></svg><div id="dashTip" class="chart-tooltip hidden"></div>';
     const leg = shows.map((s) => '<button class="' + (st.hid[key].indexOf(s.n) < 0 ? '' : 'off') + '" data-act="leg" data-n="' + esc(s.n) + '"><i style="background:' + s.c + '"></i>' + esc(s.n) + '</button>').join('');
     const tot = vis.reduce((a, s) => a + weeks.reduce((b, w) => b + (s.w[w] || 0), 0), 0);
     const pager = !monthly() && st.mode === 'mon' ? '<span class="nd-seg"><button data-act="mprev">\u2190</button><button class="on" style="pointer-events:none">' + MON[st.mi] + '</button><button data-act="mnext">\u2192</button></span>' : '';
@@ -177,7 +177,7 @@
     let bi = 0, bd = 1e9; g.weeks.forEach((w, i) => { const d = Math.abs(g.x(i) - px); if (d < bd) { bd = d; bi = i; } });
     const w = g.weeks[bi], cx = g.x(bi), line = document.getElementById('dashX'); line.setAttribute('x1', cx); line.setAttribute('x2', cx); line.style.display = '';
     const rows = g.vis.filter((s) => s.w[w] != null).sort((a, b) => b.w[w] - a.w[w]);
-    document.getElementById('dashDots').innerHTML = rows.map((s) => '<circle cx="' + cx + '" cy="' + g.y(s.w[w]) + '" r="4" fill="' + s.c + '" stroke="#0a0f1e" stroke-width="2"/>').join('');
+    document.getElementById('dashDots').innerHTML = rows.map((s) => '<circle cx="' + cx + '" cy="' + g.y(s.w[w]) + '" r="4" fill="' + s.c + '" stroke="var(--panel)" stroke-width="2"/>').join('');
     const tip = document.getElementById('dashTip'); tip.classList.remove('hidden');
     tip.innerHTML = '<div class="tt-week">' + g.lab(w) + '</div>' + rows.map((s) => '<div class="tt-src"><span><i class="src-dot" style="background:' + s.c + '"></i>' + esc(s.n) + '</span><b class="tt-num">' + nl.format(s.w[w]) + '</b></div>').join('');
     const pxr = (cx / g.W) * r.width, tw = tip.offsetWidth || 240; tip.style.left = (pxr + 14 + tw > r.width ? Math.max(0, pxr - 14 - tw) : pxr + 14) + 'px'; tip.style.top = '4px';
@@ -195,7 +195,7 @@
   function body(id) { return id === 'okr' ? okrHtml() : id === 'att' ? listHtml('a') : id === 'rem' ? listHtml('r') : chartHtml(); }
   function draw() {
     const o = order();
-    view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0;font-size:20px">Dashboard</h2><button class="nd-link" data-act="edit">' + (st.edit ? 'Klaar met aanpassen' : 'Indeling aanpassen') + '</button></div><div class="nd-grid">' +
+    view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 class="nd-h2" style="margin:0;font-size:20px">Dashboard</h2><button class="nd-link" data-act="edit">' + (st.edit ? 'Klaar met aanpassen' : 'Indeling aanpassen') + '</button></div><div class="nd-grid">' +
       o.map((id, i) => '<section class="nd-card" style="flex:' + FLEX[id] + ';order:' + i + '"><h3>' + TITLES[id] + '</h3>' + (st.edit ? '<div class="nd-ctl"><button data-act="mv" data-id="' + id + '" data-d="-1">\u2190</button><button data-act="mv" data-id="' + id + '" data-d="1">\u2192</button></div>' : '') + body(id) + '</section>').join('') + '</div>';
   }
 

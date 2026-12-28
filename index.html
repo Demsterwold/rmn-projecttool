@@ -532,6 +532,7 @@
   }
 </style>
 <link rel="stylesheet" href="noor.css">
+<script src="noor-theme.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -560,7 +561,7 @@
   <div id="detailView" class="hidden"></div>
   <div id="showDetailView" class="hidden"></div>
 </div>
-<div class="build-tag">Noor fase 15 · 2026-12-19</div>
+<div class="build-tag">Noor fase 16</div>
 <div id="modalRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -1366,14 +1367,14 @@ function renderStatsChart(stats, audioType) {
       ${dashedLines}
       <polyline points="${dlPts}" fill="none" stroke="var(--accent)" stroke-width="1.25" opacity="0.55"/>
       <polyline points="${ytPts}" fill="none" stroke="#c05fd1" stroke-width="1.25" opacity="0.55"/>
-      <polyline points="${combPts}" fill="none" stroke="#f4f1ea" stroke-width="1.75"/>
-      ${stats.map((s,i)=>`<circle cx="${xFor(i)}" cy="${yFor(combinedOf(s))}" r="3" fill="#f4f1ea"/>`).join('')}
+      <polyline points="${combPts}" fill="none" stroke="var(--text)" stroke-width="1.75"/>
+      ${stats.map((s,i)=>`<circle cx="${xFor(i)}" cy="${yFor(combinedOf(s))}" r="3" fill="var(--text)"/>`).join('')}
       ${xLabels}
       <g id="chartCrosshair" style="display:none;">
         <line id="crossLine" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="var(--text-faint)" stroke-width="1"/>
       </g>
     </svg>
-    <div class="chart-legend"><span><i style="background:#f4f1ea"></i>Totaal (benchmark)</span><span><i style="background:var(--accent)"></i>Audio downloads</span><span><i style="background:#c05fd1"></i>YouTube</span></div>
+    <div class="chart-legend"><span><i style="background:var(--text)"></i>Totaal (benchmark)</span><span><i style="background:var(--accent)"></i>Audio downloads</span><span><i style="background:#c05fd1"></i>YouTube</span></div>
     <div id="chartTooltip" class="chart-tooltip hidden"></div>
   `;
 }
@@ -2366,7 +2367,7 @@ function showHomeFromNav(fromHistory) {
   loadHome();
 }
 
-const YEAR_COLORS = { 2027: '#7ec8e3', 2026: '#f4f1ea', 2025: '#e0a63a', 2024: '#4caf7d' };
+const YEAR_COLORS = { 2027: '#7ec8e3', 2026: 'var(--text)', 2025: '#e0a63a', 2024: '#4caf7d' };
 
 async function openShow(showId, fromHistory, isShared) {
   if (!fromHistory && !isShared) {
@@ -2666,7 +2667,7 @@ function renderStatsMonthPager(showId, groupIndex) {
   `;
 }
 const METRIC_DEFS = [
-  { key: 'totaal', label: 'Totaal', color: '#f4f1ea', defaultOn: true },
+  { key: 'totaal', label: 'Totaal', color: 'var(--text)', defaultOn: true },
   { key: 'springcast', label: 'Audio', color: '#f2b84b', defaultOn: true },
   { key: 'youtube', label: 'YouTube', color: '#e2585a', defaultOn: true },
   { key: 'bb', label: 'Blue Billywig', color: '#5b8def', defaultOn: true }
@@ -2865,7 +2866,7 @@ function handleShowChartHover(evt, showId) {
     const total = metricValue(match, 'totaal');
     if (years.length > 1) html += `<div class="tt-year">${year}</div>`;
     // Alleen de reeksen tonen die in de legenda aan staan
-    if (geom.activeMetrics.includes('totaal')) html += `<div class="tt-total">${srcDot('#f4f1ea')}Totaal <b>${total.toLocaleString('nl-NL')}</b></div>`;
+    if (geom.activeMetrics.includes('totaal')) html += `<div class="tt-total">${srcDot('var(--text)')}Totaal <b>${total.toLocaleString('nl-NL')}</b></div>`;
     SOURCE_DEFS.filter(d => geom.activeMetrics.includes(d.key)).forEach(d => {
       const raw = rawMetricValue(match, d.key);
       html += `<div class="tt-src">${srcDot(d.color)}${d.label} ${fmtNl(raw)} <span class="tt-pct">${raw == null ? '' : '· ' + pctOf(raw, total)}</span></div>`;
@@ -4808,6 +4809,7 @@ if (__initialRoute.view === 'shared') {
 <script src="noor-team.js"></script>
 <script src="noor-header.js"></script>
 <script src="noor-drag.js"></script>
+<script src="noor-design.js"></script>
 <script>
 (function () {
   const q = new URLSearchParams(window.location.search);
