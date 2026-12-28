@@ -116,3 +116,12 @@ a{color:var(--accent-ink)}
 header h1{text-shadow:none!important}
 #navShownotes{display:none!important}
 .nd-h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* Weergave: ingeklapt tot een regel, klikken klapt uit */
+.nz-view{padding:8px 0 0!important}
+.nz-toggle{display:flex;align-items:center;gap:10px;width:100%;border:0!important;background:transparent!important;color:var(--text-dim)!important;padding:8px 10px!important;font-size:13px!important;font-weight:500;text-align:left}
+.nz-toggle:hover{background:var(--panel-hover)!important;color:var(--text)!important}
+.nz-toggle svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;flex:none}
+.nz-toggle .nz-name{margin-left:auto;font-size:12px;color:var(--text-faint)}
+.nz-panel{display:none;padding:10px 8px 4px}
+.nz-view.open .nz-panel{display:block}
+@media(max-width:760px){.nz-toggle{display:none}.nz-panel{display:block}}
