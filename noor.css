@@ -125,3 +125,24 @@ header h1{text-shadow:none!important}
 .nz-panel{display:none;padding:10px 8px 4px}
 .nz-view.open .nz-panel{display:block}
 @media(max-width:760px){.nz-toggle{display:none}.nz-panel{display:block}}
+/* OKR-pagina: doel bovenaan, kernresultaten in één rij, rest eronder */
+#okrView{display:block}
+.okr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+.okr-head h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.okr-head .nd-s{margin-top:2px}
+.okr-goal{padding:18px 20px;border:1px solid var(--border);border-left:3px solid var(--hl);border-radius:12px;background:var(--panel);margin-bottom:24px}
+.okr-obj{font-size:17px;font-weight:600;line-height:1.45;margin-top:4px;max-width:900px}
+.okr-lbl{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-faint)}
+.okr-sec{margin-bottom:10px}
+.okr-krs{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-bottom:28px}
+.okr-kr{display:flex;flex-direction:column;gap:4px}
+.okr-kn{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--accent-ink)}
+.okr-kt{font-size:13px;color:var(--text-dim);min-height:38px;line-height:1.45}
+.okr-big{font-size:30px;font-weight:700;letter-spacing:-.02em;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+.okr-track{height:6px;border-radius:99px;background:var(--panel-hover);overflow:hidden}
+.okr-track i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.okr-meta{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--text-dim);margin-top:8px}
+.okr-note{font-size:12px;color:var(--text-faint);margin-top:10px;padding-top:10px;border-top:1px solid var(--border);line-height:1.5}
+.okr-stack{display:flex;flex-direction:column;gap:16px}
+.okr-stack>.nd-card{margin:0!important}
+@media(max-width:760px){.okr-head{flex-wrap:wrap}.okr-kt{min-height:0}}

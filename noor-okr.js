@@ -101,23 +101,31 @@
     return '<div style="margin:8px 0 12px">' + A.people.filter((p) => m[p.id] != null).map((p) => { const cap = Number(p.capacity) || 36, tt = Math.round(m[p.id] * 10) / 10, pc = Math.round(tt / cap * 100), over = tt > cap; return '<div style="margin:6px 0"><div class="nd-s" style="display:flex;justify-content:space-between"><span>' + esc(p.name) + '</span><span>' + tt + ' van ' + cap + ' u \u00b7 ' + pc + '%' + (over ? ' (te veel)' : '') + '</span></div><div style="height:6px;border-radius:99px;background:var(--panel-hover)"><div style="height:6px;border-radius:99px;background:' + (over ? 'var(--orange)' : 'var(--accent)') + ';width:' + Math.min(100, pc) + '%"></div></div></div>'; }).join('') + '</div>';
   }
   function draw(S, notes) {
-    let h = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><h2 style="margin:0;font-size:20px">OKR</h2><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>';
+    const when0 = S ? new Date(S.uploaded_at).toLocaleDateString('nl-NL') : '';
+    let h = '<div class="okr-head"><div><h2>OKR</h2>' + (S ? '<div class="nd-s">Bijgewerkt op ' + when0 + ' \u00b7 ' + esc(S.filename || '') + '</div>' : '') + '</div><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>';
     if (!S) h += '<div class="nd-card"><p>Nog geen OKR-bestand. Upload de Excel van deze periode. Noor bewaart alleen de cijfers, niet het bestand zelf.</p></div>';
     else {
-      const c = compute(S); const SD = standen(S, A.live); const when = new Date(S.uploaded_at).toLocaleDateString('nl-NL');
-      h += '<div class="nd-card" style="margin-bottom:14px"><div class="nd-s">Bijgewerkt op ' + when + ' \u00b7 ' + esc(S.filename || '') + '</div><div style="margin-top:6px">' + esc(S.objective) + '</div></div><div class="nd-grid">';
+      const c = compute(S); const SD = standen(S, A.live);
+      h += '<div class="okr-goal"><div class="okr-lbl">Doel</div><div class="okr-obj">' + esc(S.objective) + '</div></div><div class="okr-lbl okr-sec">Kernresultaten</div><div class="okr-krs">';
       S.krs.forEach((k) => {
         let stand = null, doel = num(k.q4), note = '';
         if (k.n === '2') { stand = SD.kr2; note = SD.n2; }
         else if (k.n === '3') { stand = SD.kr3; note = SD.n3; }
         else { stand = num(k.stand); note = stand == null ? 'Stand is niet ingevuld in de Excel' : ''; }
         const p = stand != null && doel ? Math.round(stand / doel * 100) : null;
-        h += '<section class="nd-card" style="flex:1 1 300px"><div class="nd-s">' + esc(k.label) + '</div><div style="font-size:26px;font-weight:700;margin:6px 0">' + (stand != null ? nl.format(stand) : 'Leeg') + '</div><div class="nd-s">Doel Q4: ' + esc(typeof k.q4 === 'number' ? nl.format(k.q4) : k.q4) + (k.goal != null ? ' \u00b7 einddoel ' + esc(typeof k.goal === 'number' ? nl.format(k.goal) : k.goal) : '') + '</div>' + (p != null ? '<div style="height:8px;border-radius:99px;background:var(--panel-hover);margin:10px 0"><div style="height:8px;border-radius:99px;background:var(--accent);width:' + Math.min(100, p) + '%"></div></div><div class="nd-s">' + p + '% van het Q4-doel</div>' : '') + (note ? '<div class="nd-s" style="margin-top:6px">' + esc(note) + '</div>' : '') + '</section>';
+        const lab = String(k.label || ''), ci = lab.indexOf(':');
+        const kn = ci > 0 && ci < 8 ? lab.slice(0, ci) : 'KR' + (k.n || ''), kt = ci > 0 && ci < 8 ? lab.slice(ci + 1).trim() : lab;
+        h += '<section class="nd-card okr-kr"><div class="okr-kn">' + esc(kn) + '</div><div class="okr-kt">' + esc(kt) + '</div><div class="okr-big">' + (stand != null ? nl.format(stand) : 'Leeg') + '</div>' +
+          (p != null ? '<div class="okr-track"><i style="width:' + Math.min(100, p) + '%"></i></div><div class="okr-meta"><span>' + p + '% van het Q4-doel</span><span>Q4-doel ' + esc(typeof k.q4 === 'number' ? nl.format(k.q4) : k.q4) + '</span></div>' : '<div class="okr-meta"><span>Q4-doel ' + esc(typeof k.q4 === 'number' ? nl.format(k.q4) : k.q4) + '</span></div>') +
+          (k.goal != null ? '<div class="okr-meta"><span>Einddoel</span><span>' + esc(typeof k.goal === 'number' ? nl.format(k.goal) : k.goal) + '</span></div>' : '') +
+          (note ? '<div class="okr-note">' + esc(note) + '</div>' : '') + '</section>';
       });
-      h += '</div><div class="nd-card" style="margin-top:14px"><h3>Controle door Noor</h3><ul style="margin:0;padding-left:18px;font-size:14px"><li>KR2 en KR3 reken ik uit de tabbladen met bereik. Controleer of dat de bedoeling is: KR3 is hier een cumulatief doel over Q4, KR2 het bereik in Q4.</li><li>Sinds september telt YouTube vanaf 0 seconden, daarvoor vanaf 30 seconden. Vergelijk maanden voor en na september daarom voorzichtig.</li><li>Waarden zijn gelezen uit de Excel. Ontbreekt er iets, dan staat het hier leeg en vul ik het niet aan.</li></ul></div>';
-      if (S.formats && S.formats.length) { const wk = S.formats.reduce((s, f) => s + (f.total || 0), 0); h += '<div class="nd-card" style="margin-top:14px"><h3>Productietijd per week per format</h3><div class="nd-s">Totaal ongeveer ' + (Math.round(wk * 10) / 10) + ' uur per week</div>' + perPerson() + S.formats.map(fmtRow).join('') + '</div>'; }
+      h += '</div><div class="okr-stack">';
+      if (S.formats && S.formats.length) { const wk = S.formats.reduce((s, f) => s + (f.total || 0), 0); h += '<div class="nd-card"><h3>Productietijd per week per format</h3><div class="nd-s">Totaal ongeveer ' + (Math.round(wk * 10) / 10) + ' uur per week</div>' + perPerson() + S.formats.map(fmtRow).join('') + '</div>'; }
+      h += '<div class="nd-card"><h3>Controle door Noor</h3><ul style="margin:0;padding-left:18px;font-size:14px"><li>KR2 en KR3 reken ik uit de tabbladen met bereik. Controleer of dat de bedoeling is: KR3 is hier een cumulatief doel over Q4, KR2 het bereik in Q4.</li><li>Sinds september telt YouTube vanaf 0 seconden, daarvoor vanaf 30 seconden. Vergelijk maanden voor en na september daarom voorzichtig.</li><li>Waarden zijn gelezen uit de Excel. Ontbreekt er iets, dan staat het hier leeg en vul ik het niet aan.</li></ul></div>';
     }
-    if (notes && notes.length) h += '<div class="nd-card" style="margin-top:14px"><h3>Notities uit de Inbox</h3>' + notes.map((n) => '<div class="nd-row"><div class="nd-t"><b>' + esc(n.title) + '</b><div class="nd-s">' + esc(n.summary) + '</div></div><span class="nd-pill">' + esc(n.kr || 'OKR') + '</span></div>').join('') + '</div>';
+    if (notes && notes.length) h += (S ? '' : '<div class="okr-stack">') + '<div class="nd-card"><h3>Notities uit de Inbox</h3>' + notes.map((n) => '<div class="nd-row"><div class="nd-t"><b>' + esc(n.title) + '</b><div class="nd-s">' + esc(n.summary) + '</div></div><span class="nd-pill">' + esc(n.kr || 'OKR') + '</span></div>').join('') + '</div>' + (S ? '' : '</div>');
+    if (S) h += '</div>';
     view.innerHTML = h;
     view.onclick = async (e) => { const b = e.target.closest('[data-fx]'); if (!b) return; e.preventDefault(); const a = b.dataset.fx;
       if (a === 'add') { A.add = b.dataset.k; draw(S, notes); }
