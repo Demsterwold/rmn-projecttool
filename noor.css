@@ -215,3 +215,10 @@ header h1{text-shadow:none!important}
   .nz-cal{right:60px}
   .nd-chk,.step-check{min-width:28px;min-height:28px}
 }
+/* zijbalk en kop blijven staan bij scrollen: overflow-x:hidden op html/body maakte sticky kapot */
+html,body{overflow-x:clip!important}
+/* Aanraakschermen (iPhone/iPad): geen hover-knoppen op de podcasttegels, dan is 1 tik genoeg */
+@media (hover:none){
+  .live-show-delete,.live-show-logo-edit{display:none!important}
+  .live-show-tile:hover .live-show-name{color:inherit}
+}
