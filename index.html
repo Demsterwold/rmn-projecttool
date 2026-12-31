@@ -550,7 +550,7 @@
   </nav>
   <div id="homeView">
     <div class="home-grid">
-      <div class="home-main"><div id="homeCalWrap"></div><div id="miscTasksWrap"></div><div id="homeListWrap"></div></div>
+      <div class="home-main"><div id="homeCalWrap"></div><div id="homeListWrap"></div></div>
       <div class="home-right-col">
         <div class="home-sidebar" id="homeSidebar"></div>
       </div>
@@ -3152,7 +3152,6 @@ async function loadHome() {
     const showLinks = await sbSelect('live_shows', 'select=id,linked_project_id&linked_project_id=not.is.null').catch(() => []);
     const projectToShow = {}; showLinks.forEach(l => { if (l.linked_project_id) projectToShow[l.linked_project_id] = l.id; });
     loadSidebarTodos(projects, showProjects, projectToShow);
-    loadPersonalTodos();
   } catch (e) {
     calWrap.innerHTML = `<div class="state-msg">Kon projecten niet laden (${escapeHtml(e.message)}).<br><button class="small" onclick="loadHome()">Opnieuw proberen</button></div>`;
   }
@@ -3245,7 +3244,8 @@ function personalTodoHtml(t) {
 }
 async function loadPersonalTodos() {
   const wrap = document.getElementById('miscTasksWrap');
-  wrap.innerHTML = '<div class="misc-tasks-panel"><div class="state-msg">Laden\u2026</div></div>';
+  if (!wrap) return;
+  if (!wrap.firstChild) wrap.innerHTML = '<div class="misc-tasks-panel"><div class="state-msg">Laden\u2026</div></div>';
   try {
     const [categories, todos] = await Promise.all([
       sbSelect('personal_todo_categories', 'select=*&order=order_num.asc'),
@@ -3254,7 +3254,7 @@ async function loadPersonalTodos() {
     const catList = categories.length ? categories : [{id:'overig', name:'Overig', order_num:1}];
     wrap.innerHTML = `
       <div class="misc-tasks-panel">
-        <div class="misc-tasks-header"><h3>Overige taken</h3></div>
+        <div class="misc-tasks-header"><h3>Mijn to-do\u2019s</h3></div>
         <div class="tracks">
           <div class="tracks-lists" id="miscTracksLists">
             ${catList.map(cat => personalCategoryColHtml(cat, todos.filter(t => (t.category||'overig') === cat.id))).join('')}
