@@ -7,7 +7,7 @@
   let DATA = null;
   const ORDER_KEY = 'noor_dash_order';
   const WIDS = ['att', 'okr', 'chart'];
-  const order = () => { try { const o = JSON.parse(localStorage.getItem(ORDER_KEY)); if (o && o.length === WIDS.length) return o; } catch (e) {} return WIDS.slice(); };
+  const order = () => { try { const o = JSON.parse(localStorage.getItem(ORDER_KEY)); if (Array.isArray(o)) { const r = o.filter((x, i) => WIDS.indexOf(x) >= 0 && o.indexOf(x) === i); WIDS.forEach((w) => { if (r.indexOf(w) < 0) r.push(w); }); return r; } } catch (e) {} return WIDS.slice(); };
 
   // --- opzet: titel, navigatie, container ---
   document.title = 'Noor';
