@@ -194,7 +194,8 @@
   function body(id) { return id === 'okr' ? okrHtml() : id === 'att' ? listHtml() : chartHtml(); }
   function draw() {
     const o = order();
-    view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 class="nd-h2" style="margin:0;font-size:20px">Dashboard</h2><button class="nd-link" data-act="edit">' + (st.edit ? 'Klaar met aanpassen' : 'Indeling aanpassen') + '</button></div><div class="nd-grid">' +
+    const lock = (typeof isOwner !== 'undefined' && !isOwner) ? '<div class="nd-lock"><b>Je bent op dit apparaat nog niet ontgrendeld.</b> Zonder ontgrendelen blijft het dashboard leeg. <button class="nd-link" data-act="unlock">Ontgrendelen</button></div>' : '';
+    view.innerHTML = lock + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 class="nd-h2" style="margin:0;font-size:20px">Dashboard</h2><button class="nd-link" data-act="edit">' + (st.edit ? 'Klaar met aanpassen' : 'Indeling aanpassen') + '</button></div><div class="nd-grid">' +
       o.map((id, i) => '<section class="nd-card" style="flex:' + FLEX[id] + ';order:' + i + '"><h3>' + TITLES[id] + '</h3>' + (st.edit ? '<div class="nd-ctl"><button data-act="mv" data-id="' + id + '" data-d="-1">\u2190</button><button data-act="mv" data-id="' + id + '" data-d="1">\u2192</button></div>' : '') + body(id) + '</section>').join('') + '</div>';
     view.appendChild(todoHost);
     if (!todoHost.firstChild && typeof loadPersonalTodos === 'function') loadPersonalTodos();
@@ -218,6 +219,7 @@
         else { const patch = u.later ? { snooze_until: null } : { done_at: null }; await sbUpdate('personal_todos', 'id=eq.' + u.id, patch); const t = DATA.todos.find((x) => x.id === u.id); Object.assign(t, patch); }
         st.undo = null;
       } else if (a === 'back') { await sbUpdate('personal_todos', 'id=eq.' + id, { done_at: null }); DATA.todos.find((t) => t.id === id).done_at = null; }
+      else if (a === 'unlock') { if (typeof handleAuthClick === 'function') handleAuthClick(); return; }
       else if (a === 'more') st.more[k] = !st.more[k];
       else if (a === 'doneTog') st.doneOpen.r = !st.doneOpen.r;
       else if (a === 'kind') st.kind = el.dataset.v;
@@ -238,4 +240,5 @@
 
   // startpagina: dashboard als er geen specifieke route is
   window.__noorStart = function () { history.replaceState({ view: 'dash' }, '', window.location.pathname + '?view=dash'); window.showDashboard(true); };
+  window.addEventListener('noor-auth', () => { if (DATA && !view.classList.contains('hidden')) load(); });
 })();
