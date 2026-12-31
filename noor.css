@@ -188,3 +188,5 @@ header h1{text-shadow:none!important}
 .misc-tasks-panel .step-name span{white-space:nowrap;display:inline-block}
 .nd-grp{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint);margin:14px 0 2px}
 .nd-grp:first-of-type{margin-top:4px}
+#dashView .nd-grid>.nd-card:not([style*="100%"]){min-width:300px}
+@media(max-width:900px){#dashView .nd-grid>.nd-card{flex:1 1 100%!important}}
