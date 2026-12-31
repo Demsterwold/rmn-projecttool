@@ -613,6 +613,7 @@ function updateAuthUI() {
   if (!btn) return;
   btn.textContent = isOwner ? '\u{1F513}' : '\u{1F512}';
   btn.title = '';
+  window.dispatchEvent(new Event('noor-auth'));
 }
 function requireOwner() {
   if (!isOwner) {
@@ -680,9 +681,18 @@ function showPasskeySetupModal() {
     <div class="hint">Nog geen Face ID/Touch ID geregistreerd op dit apparaat voor dit account. Log eenmalig in met het wachtwoord dat je apart hebt gekregen, en registreer daarna je Face ID/Touch ID. Daarna heb je dit wachtwoord nooit meer nodig.</div>
     <div class="field"><label>E-mail</label><input type="text" id="setupEmail" value="${OWNER_EMAIL}" readonly></div>
     <div class="field"><label>Eenmalig wachtwoord</label><input type="password" id="setupPassword" placeholder="wachtwoord"></div>
+    <div class="hint" style="margin-top:-4px">Wachtwoord kwijt? <a href="#" id="setupForgot">Stuur een inloglink naar mijn e-mail</a>. Open die link op dit apparaat, dan kun je daarna meteen Face ID/Touch ID instellen.</div>
     <div class="modal-actions"><button class="ghost" id="modalCancel">Annuleren</button><button class="primary" id="modalSetup">Face ID/Touch ID registreren</button></div>
   `);
   document.getElementById('modalCancel').onclick = closeModal;
+  document.getElementById('setupForgot').onclick = async (e) => {
+    e.preventDefault();
+    try {
+      const { error } = await authClient.auth.resetPasswordForEmail(OWNER_EMAIL, { redirectTo: window.location.origin + window.location.pathname });
+      if (error) throw error;
+      alert('Gelukt. Er is een inloglink verstuurd naar je e-mailadres. Open die link op dit apparaat.');
+    } catch (err) { alert('Versturen mislukt: ' + err.message); }
+  };
   document.getElementById('modalSetup').onclick = async () => {
     const btn = document.getElementById('modalSetup');
     btn.disabled = true; btn.textContent = 'Bezig...';
