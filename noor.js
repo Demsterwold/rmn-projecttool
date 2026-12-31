@@ -94,21 +94,29 @@
   const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   function attItems() {
     const lim = new Date(today0().getTime() + 7 * 86400000);
-    return DATA.steps.filter((s) => s.due_date && new Date(s.due_date) <= lim && DATA.doneSteps.indexOf(s.id) < 0).map((s) => {
+    const a = DATA.steps.filter((s) => s.due_date && new Date(s.due_date) <= lim && DATA.doneSteps.indexOf(s.id) < 0).map((s) => {
       const d = new Date(s.due_date); const late = d < today0();
-      return { id: s.id, t: s.step_name, s: DATA.pn[s.project_id] || '', pill: late ? 'te laat' : d.getDate() + ' ' + MON[d.getMonth()], late };
+      return { id: s.id, k: 'a', d, t: s.step_name, s: DATA.pn[s.project_id] || '', pill: late ? 'te laat' : d.getDate() + ' ' + MON[d.getMonth()], late };
     });
+    const now = new Date();
+    const b = DATA.todos.filter((t) => t.due_date && !t.done_at && new Date(t.due_date + 'T00:00:00') <= lim && !(t.snooze_until && new Date(t.snooze_until) > now)).map((t) => {
+      const d = new Date(t.due_date + 'T00:00:00'); const late = d < today0();
+      return { id: t.id, k: 't', d, t: t.text, s: 'Eigen to-do', pill: late ? 'te laat' : d.getDate() + ' ' + MON[d.getMonth()], late };
+    });
+    return a.concat(b).sort((x, y) => x.d - y.d);
   }
   function remItems(done) {
     const now = new Date();
     return DATA.todos.filter((t) => {
       const isDone = !!t.done_at; if (done) return isDone;
-      return !isDone && !(t.snooze_until && new Date(t.snooze_until) > now);
+      if (isDone) return false;
+      if (t.due_date && new Date(t.due_date + 'T00:00:00') <= new Date(today0().getTime() + 7 * 86400000) && !(t.snooze_until && new Date(t.snooze_until) > now)) return false;
+      return !(t.snooze_until && new Date(t.snooze_until) > now);
     }).map((t) => ({ id: t.id, t: t.text, s: '' }));
   }
   function rowHtml(kind, it) {
     const later = kind === 'r' ? '<button class="nd-link" data-act="later" data-id="' + it.id + '">Morgen weer</button>' : '<span class="nd-pill' + (it.late ? ' late' : '') + '">' + esc(it.pill) + '</span>';
-    return '<div class="nd-row"><button class="nd-chk" aria-label="Afvinken" data-act="done" data-k="' + kind + '" data-id="' + it.id + '"><span></span></button><div class="nd-t"><b>' + esc(it.t) + '</b>' + (it.s ? '<div class="nd-s">' + esc(it.s) + '</div>' : '') + '</div>' + later + '</div>';
+    return '<div class="nd-row"><button class="nd-chk" aria-label="Afvinken" data-act="done" data-k="' + (it.k || kind) + '" data-id="' + it.id + '"><span></span></button><div class="nd-t"><b>' + esc(it.t) + '</b>' + (it.s ? '<div class="nd-s">' + esc(it.s) + '</div>' : '') + '</div>' + later + '</div>';
   }
   function listHtml(kind) {
     const open = kind === 'a' ? attItems() : remItems(false);
@@ -208,16 +216,16 @@
         if (typeof requireOwner === 'function' && !requireOwner()) return;
         await sbUpdate('project_steps', 'id=eq.' + id, { status: 'done', completed_date: new Date().toISOString(), reminder_pending: false });
         DATA.doneSteps.push(id); st.undo = { k: 'a', id };
-      } else if (a === 'done' && k === 'r') {
+      } else if (a === 'done' && (k === 'r' || k === 't')) {
         await sbUpdate('personal_todos', 'id=eq.' + id, { done_at: new Date().toISOString() });
-        DATA.todos.find((t) => t.id === id).done_at = new Date().toISOString(); st.undo = { k: 'r', id };
+        DATA.todos.find((t) => t.id === id).done_at = new Date().toISOString(); st.undo = { k: k === 't' ? 'a' : 'r', id, todo: k === 't' };
       } else if (a === 'later') {
         const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0);
         await sbUpdate('personal_todos', 'id=eq.' + id, { snooze_until: d.toISOString() });
         DATA.todos.find((t) => t.id === id).snooze_until = d.toISOString(); st.undo = { k: 'r', id, later: true };
       } else if (a === 'undo' && st.undo) {
         const u = st.undo;
-        if (u.k === 'a') { await sbUpdate('project_steps', 'id=eq.' + u.id, { status: 'pending', completed_date: null }); DATA.doneSteps = DATA.doneSteps.filter((x) => x !== u.id); }
+        if (u.k === 'a' && !u.todo) { await sbUpdate('project_steps', 'id=eq.' + u.id, { status: 'pending', completed_date: null }); DATA.doneSteps = DATA.doneSteps.filter((x) => x !== u.id); }
         else { const patch = u.later ? { snooze_until: null } : { done_at: null }; await sbUpdate('personal_todos', 'id=eq.' + u.id, patch); const t = DATA.todos.find((x) => x.id === u.id); Object.assign(t, patch); }
         st.undo = null;
       } else if (a === 'back') { await sbUpdate('personal_todos', 'id=eq.' + id, { done_at: null }); DATA.todos.find((t) => t.id === id).done_at = null; }

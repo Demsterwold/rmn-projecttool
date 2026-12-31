@@ -171,3 +171,9 @@ header h1{text-shadow:none!important}
   .nz-search>svg{top:13px}
   .nz-res{top:50px;max-height:60vh}
 }
+
+.nz-date{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;margin-right:14px;white-space:nowrap}
+.nz-date b{font-size:13px;font-weight:600}
+.nz-date span{font-size:11px;color:var(--text-faint)}
+.wrap:has(>.top-nav[style*="display: none"]) .nz-date{display:none}
+@media(max-width:760px){.nz-date{display:none}}
