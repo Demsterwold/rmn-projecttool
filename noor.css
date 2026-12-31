@@ -177,3 +177,12 @@ header h1{text-shadow:none!important}
 .nz-date span{font-size:11px;color:var(--text-faint)}
 .wrap:has(>.top-nav[style*="display: none"]) .nz-date{display:none}
 @media(max-width:760px){.nz-date{display:none}}
+
+/* To-do's: kort en uitvouwbaar */
+.pt-note{font-style:normal!important;font-size:12px!important;color:var(--text-dim)!important;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:2px!important;padding-left:0}
+.pt-note::before{content:"\25B8  ";color:var(--text-faint)}
+.pt-note.open{white-space:normal;overflow:visible}
+.pt-note.open::before{content:"\25BE  "}
+.misc-tasks-panel .tracks-lists{columns:380px!important}
+.misc-tasks-panel .tracks.single .tracks-lists{max-width:640px!important}
+.misc-tasks-panel .step-name span{white-space:nowrap;display:inline-block}
