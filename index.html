@@ -561,7 +561,7 @@
   <div id="detailView" class="hidden"></div>
   <div id="showDetailView" class="hidden"></div>
 </div>
-<div class="build-tag">Noor fase 16</div>
+<div class="build-tag">Noor fase 22</div>
 <div id="modalRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -3228,13 +3228,14 @@ function personalTodoHtml(t) {
     <div class="step active" draggable="true" data-step-id="${t.id}">
       <div class="step-check" onclick="completePersonalTodo('${t.id}')"></div>
       <div class="step-main">
-        <div class="step-name" id="ptname_${t.id}">${escapeHtml(t.text)}</div>
+        <div class="step-name" id="ptname_${t.id}">${escapeHtml(t.text)}${t.due_date ? ptDuePill(t.due_date) : ''}</div>
         <div id="ptnotewrap_${t.id}">${hasNote ? `<div class="step-note-text" onclick="startEditPTNote('${t.id}')">${escapeHtml(t.note)}</div>` : ''}</div>
         <div id="ptsubtasks_${t.id}">${subtasks.length ? ptSubtaskListHtml(t.id, subtasks) : ''}</div>
       </div>
       <button class="prio-flag prio-${prio||'none'}" title="Prioriteit instellen" onclick="cyclePTPriority('${t.id}','${prio}')">\u2691</button>
       <div class="step-actions">
         <button title="Subtaak toevoegen" onclick="showPTSubtaskInput('${t.id}')">+</button>
+        <button class="${t.due_date?'has-note':''}" title="Vervaldatum" onclick="pickPTDue('${t.id}','${t.due_date||''}')">\u{1F4C5}</button>
         <button class="${hasNote?'has-note':''}" title="Notitie" onclick="startEditPTNote('${t.id}')">\u{1F4DD}</button>
         <button title="Naam aanpassen" onclick="startRenamePT('${t.id}')">\u270e</button>
         <button title="Verwijderen" onclick="deletePersonalTodo('${t.id}')">\u00d7</button>
@@ -3502,6 +3503,19 @@ function startEditPTNote(id) {
     await sbUpdate('personal_todos', 'id=eq.' + id, { note });
     wrap.innerHTML = note ? `<div class="step-note-text" onclick="startEditPTNote('${id}')">${escapeHtml(note)}</div>` : '';
   };
+}
+function ptDuePill(d) {
+  const t = new Date(); t.setHours(0,0,0,0); const x = new Date(d + 'T00:00:00'); const late = x < t;
+  const M = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+  return ' <span style="margin-left:8px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:' + (late ? 'var(--red-soft)' : 'var(--accent-soft)') + ';color:' + (late ? 'var(--red-fg)' : 'var(--accent-ink)') + '">' + (late ? 'te laat \u00b7 ' : '') + x.getDate() + ' ' + M[x.getMonth()] + '</span>';
+}
+function pickPTDue(id, cur) {
+  if (!requireOwner()) return;
+  const i = document.createElement('input'); i.type = 'date'; i.value = cur || ''; i.style.cssText = 'position:fixed;opacity:0;left:50%;top:40%';
+  document.body.appendChild(i);
+  const done = async () => { const v = i.value || null; i.remove(); if ((v || '') === (cur || '')) return; try { await sbUpdate('personal_todos', 'id=eq.' + id, { due_date: v }); } catch (e) { alert('Dat lukte niet: ' + e.message); } loadPersonalTodos(); };
+  i.addEventListener('change', done); i.addEventListener('blur', () => setTimeout(() => { if (i.isConnected) i.remove(); }, 200));
+  try { i.showPicker(); } catch (e) { i.focus(); i.click(); }
 }
 async function cyclePTPriority(id, current) {
   if (!requireOwner()) return;

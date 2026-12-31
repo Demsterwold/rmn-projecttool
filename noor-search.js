@@ -72,4 +72,10 @@
     else if (e.key === 'Escape' && document.activeElement === inp) { inp.blur(); res.classList.remove('on'); wrap.classList.remove('open'); }
   });
   if (acts) { const sb = document.createElement('button'); sb.className = 'ghost nz-sbtn'; sb.setAttribute('aria-label', 'Zoeken'); sb.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'; sb.addEventListener('click', (e) => { e.stopPropagation(); wrap.classList.toggle('open'); if (wrap.classList.contains('open')) inp.focus(); }); acts.insertBefore(sb, acts.firstChild); }
+  // datum van vandaag naast de zoekbalk
+  const dEl = document.createElement('div'); dEl.className = 'nz-date'; header.insertBefore(dEl, acts);
+  const DAG = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'], MND = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  function weekNr(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7); }
+  function tick() { const d = new Date(); dEl.innerHTML = '<b>' + DAG[d.getDay()] + ' ' + d.getDate() + ' ' + MND[d.getMonth()] + '</b><span>week ' + weekNr(d) + '</span>'; }
+  tick(); setInterval(tick, 60000); document.addEventListener('visibilitychange', tick);
 })();
