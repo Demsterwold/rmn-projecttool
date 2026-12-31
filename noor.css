@@ -221,4 +221,6 @@ html,body{overflow-x:clip!important}
 @media (hover:none){
   .live-show-delete,.live-show-logo-edit{display:none!important}
   .live-show-tile:hover .live-show-name{color:inherit}
+  .proj-row-delete{display:none!important}
+  .proj-row:hover{background:transparent!important}
 }
