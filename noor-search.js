@@ -78,4 +78,25 @@
   function weekNr(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7); }
   function tick() { const d = new Date(); dEl.innerHTML = '<b>' + DAG[d.getDay()] + ' ' + d.getDate() + ' ' + MND[d.getMonth()] + '</b><span>week ' + weekNr(d) + '</span>'; }
   tick(); setInterval(tick, 60000); document.addEventListener('visibilitychange', tick);
+  // kalender met weeknummers onder de datum
+  dEl.setAttribute('role', 'button'); dEl.tabIndex = 0; dEl.title = 'Kalender met weeknummers';
+  const pop = document.createElement('div'); pop.className = 'nz-cal'; header.appendChild(pop);
+  const MAAND = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  let vy = 0, vm = 0;
+  function drawCal() {
+    const now = new Date(), first = new Date(vy, vm, 1), lead = (first.getDay() + 6) % 7, days = new Date(vy, vm + 1, 0).getDate();
+    let h = '<div class="nz-ch"><button data-d="-1" aria-label="Vorige maand">\u2039</button><b>' + MAAND[vm] + ' ' + vy + '</b><button data-d="1" aria-label="Volgende maand">\u203a</button></div><table><thead><tr><th>wk</th><th>ma</th><th>di</th><th>wo</th><th>do</th><th>vr</th><th>za</th><th>zo</th></tr></thead><tbody>';
+    for (let c = 0; c < lead + days; c += 7) {
+      const mon = new Date(vy, vm, 1 - lead + c); h += '<tr><td class="wk">' + weekNr(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 3)) + '</td>';
+      for (let i = 0; i < 7; i++) { const n = c + i - lead + 1; if (n < 1 || n > days) h += '<td></td>'; else { const t = n === now.getDate() && vm === now.getMonth() && vy === now.getFullYear(); h += '<td class="' + (t ? 'tod' : '') + '">' + n + '</td>'; } }
+      h += '</tr>';
+    }
+    pop.innerHTML = h + '</tbody></table><button class="nz-today" data-d="0">Vandaag</button>';
+  }
+  function openCal() { const n = new Date(); vy = n.getFullYear(); vm = n.getMonth(); drawCal(); pop.classList.add('on'); }
+  dEl.addEventListener('click', (e) => { e.stopPropagation(); pop.classList.contains('on') ? pop.classList.remove('on') : openCal(); });
+  dEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dEl.click(); } });
+  pop.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('button[data-d]'); if (!b) return; const d = +b.dataset.d; if (d === 0) { const n = new Date(); vy = n.getFullYear(); vm = n.getMonth(); } else { vm += d; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } } drawCal(); });
+  document.addEventListener('click', () => pop.classList.remove('on'));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pop.classList.remove('on'); });
 })();
