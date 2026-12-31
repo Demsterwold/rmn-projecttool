@@ -3228,7 +3228,7 @@ function personalTodoHtml(t) {
       <div class="step-check" onclick="completePersonalTodo('${t.id}')"></div>
       <div class="step-main">
         <div class="step-name" id="ptname_${t.id}">${escapeHtml(t.text)}${t.due_date ? ptDuePill(t.due_date) : ''}</div>
-        <div id="ptnotewrap_${t.id}">${hasNote ? `<div class="step-note-text" onclick="startEditPTNote('${t.id}')">${escapeHtml(t.note)}</div>` : ''}</div>
+        <div id="ptnotewrap_${t.id}">${hasNote ? ptNoteHtml(t.note) : ''}</div>
         <div id="ptsubtasks_${t.id}">${subtasks.length ? ptSubtaskListHtml(t.id, subtasks) : ''}</div>
       </div>
       <button class="prio-flag prio-${prio||'none'}" title="Prioriteit instellen" onclick="cyclePTPriority('${t.id}','${prio}')">\u2691</button>
@@ -3501,9 +3501,10 @@ function startEditPTNote(id) {
   ta.onblur = async () => {
     const note = ta.value.trim();
     await sbUpdate('personal_todos', 'id=eq.' + id, { note });
-    wrap.innerHTML = note ? `<div class="step-note-text" onclick="startEditPTNote('${id}')">${escapeHtml(note)}</div>` : '';
+    wrap.innerHTML = note ? ptNoteHtml(note) : '';
   };
 }
+function ptNoteHtml(note) { return `<div class="step-note-text pt-note" title="Klik voor de volledige toelichting" onclick="this.classList.toggle('open')">${escapeHtml(note)}</div>`; }
 function ptDuePill(d) {
   const t = new Date(); t.setHours(0,0,0,0); const x = new Date(d + 'T00:00:00'); const late = x < t;
   const M = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
