@@ -6,7 +6,7 @@
   const st = { year: Math.max(2026, new Date().getFullYear()), kind: 'aud', mode: 'year', mi: new Date().getMonth(), hid: {}, undo: null, more: { a: false, r: false }, doneOpen: { a: false, r: false } };
   let DATA = null;
   const ORDER_KEY = 'noor_dash_order';
-  const WIDS = ['att', 'rem', 'okr', 'chart'];
+  const WIDS = ['att', 'okr', 'chart'];
   const order = () => { try { const o = JSON.parse(localStorage.getItem(ORDER_KEY)); if (o && o.length === WIDS.length) return o; } catch (e) {} return WIDS.slice(); };
 
   // --- opzet: titel, navigatie, container ---
@@ -95,46 +95,35 @@
   // --- lijsten ---
   const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   function attItems() {
-    const lim = new Date(today0().getTime() + 7 * 86400000);
+    const t0 = today0(), lim = new Date(t0.getTime() + 7 * 86400000), now = new Date();
+    const grp = (d) => d < t0 ? 'late' : d.getTime() === t0.getTime() ? 'today' : 'soon';
+    const pill = (d) => d < t0 ? 'te laat' : d.getDate() + ' ' + MON[d.getMonth()];
     const a = DATA.steps.filter((s) => s.due_date && new Date(s.due_date) <= lim && DATA.doneSteps.indexOf(s.id) < 0).map((s) => {
-      const d = new Date(s.due_date); const late = d < today0();
-      return { id: s.id, k: 'a', d, t: s.step_name, s: DATA.pn[s.project_id] || '', pill: late ? 'te laat' : d.getDate() + ' ' + MON[d.getMonth()], late };
+      const d = new Date(s.due_date); d.setHours(0, 0, 0, 0);
+      return { id: s.id, k: 'a', d, g: grp(d), t: s.step_name, s: DATA.pn[s.project_id] || '', pill: pill(d), late: d < t0 };
     });
-    const now = new Date();
-    const b = DATA.todos.filter((t) => t.due_date && !t.done_at && new Date(t.due_date + 'T00:00:00') <= lim && !(t.snooze_until && new Date(t.snooze_until) > now)).map((t) => {
-      const d = new Date(t.due_date + 'T00:00:00'); const late = d < today0();
-      return { id: t.id, k: 't', d, t: t.text, s: 'Eigen to-do', pill: late ? 'te laat' : d.getDate() + ' ' + MON[d.getMonth()], late };
+    const open = DATA.todos.filter((t) => !t.done_at && !(t.snooze_until && new Date(t.snooze_until) > now));
+    const b = open.filter((t) => t.due_date && new Date(t.due_date + 'T00:00:00') <= lim).map((t) => {
+      const d = new Date(t.due_date + 'T00:00:00');
+      return { id: t.id, k: 't', d, g: grp(d), t: t.text, s: 'Eigen to-do', pill: pill(d), late: d < t0 };
     });
-    return a.concat(b).sort((x, y) => x.d - y.d);
-  }
-  function remItems(done) {
-    const now = new Date();
-    return DATA.todos.filter((t) => {
-      const isDone = !!t.done_at; if (done) return isDone;
-      if (isDone) return false;
-      if (t.due_date && new Date(t.due_date + 'T00:00:00') <= new Date(today0().getTime() + 7 * 86400000) && !(t.snooze_until && new Date(t.snooze_until) > now)) return false;
-      return !(t.snooze_until && new Date(t.snooze_until) > now);
-    }).map((t) => ({ id: t.id, t: t.text, s: '' }));
+    const c = open.filter((t) => !t.due_date && t.priority === 'rood').map((t) => ({ id: t.id, k: 't', d: t0, g: 'imp', t: t.text, s: 'Eigen to-do', pill: 'belangrijk', late: false }));
+    return a.concat(b, c).sort((x, y) => x.d - y.d);
   }
   function rowHtml(kind, it) {
-    const later = kind === 'r' ? '<button class="nd-link" data-act="later" data-id="' + it.id + '">Morgen weer</button>' : '<span class="nd-pill' + (it.late ? ' late' : '') + '">' + esc(it.pill) + '</span>';
-    return '<div class="nd-row"><button class="nd-chk" aria-label="Afvinken" data-act="done" data-k="' + (it.k || kind) + '" data-id="' + it.id + '"><span></span></button><div class="nd-t"><b>' + esc(it.t) + '</b>' + (it.s ? '<div class="nd-s">' + esc(it.s) + '</div>' : '') + '</div>' + later + '</div>';
+    const pill = it.g === 'today' ? '' : '<span class="nd-pill' + (it.late ? ' late' : '') + '">' + esc(it.pill) + '</span>';
+    return '<div class="nd-row"><button class="nd-chk" aria-label="Afvinken" data-act="done" data-k="' + (it.k || kind) + '" data-id="' + it.id + '"><span></span></button><div class="nd-t"><b>' + esc(it.t) + '</b>' + (it.s ? '<div class="nd-s">' + esc(it.s) + '</div>' : '') + '</div>' + pill + '</div>';
   }
-  function listHtml(kind) {
-    const open = kind === 'a' ? attItems() : remItems(false);
-    const done = kind === 'r' ? remItems(true) : [];
+  function listHtml() {
+    const items = attItems();
     let h = '';
-    if (st.undo && st.undo.k === kind) h += '<div class="nd-undo"><span>Afgevinkt</span><button class="nd-link" data-act="undo">Ongedaan maken</button></div>';
-    h += open.slice(0, 4).map((i) => rowHtml(kind, i)).join('');
-    if (!open.length) h += '<p class="nd-s" style="margin:8px 0">' + (kind === 'a' ? 'Niets dat aandacht nodig heeft.' : 'Geen herinneringen meer voor nu.') + '</p>';
-    if (open.length > 4) {
-      h += '<button class="nd-link" data-act="more" data-k="' + kind + '">' + (st.more[kind] ? 'Minder tonen' : 'Meer tonen (' + (open.length - 4) + ')') + '</button>';
-      if (st.more[kind]) h += open.slice(4).map((i) => rowHtml(kind, i)).join('');
-    }
-    if (done.length) {
-      h += '<div><button class="nd-link" data-act="doneTog" data-k="r">' + (st.doneOpen.r ? 'Verberg gedaan' : 'Gedaan (' + done.length + ')') + '</button></div>';
-      if (st.doneOpen.r) h += done.map((d) => '<div class="nd-row"><div class="nd-t nd-done">' + esc(d.t) + '</div><button class="nd-link" data-act="back" data-id="' + d.id + '">Terugzetten</button></div>').join('');
-    }
+    if (st.undo) h += '<div class="nd-undo"><span>Afgevinkt</span><button class="nd-link" data-act="undo">Ongedaan maken</button></div>';
+    const G = [['late', 'Te laat'], ['today', 'Vandaag'], ['imp', 'Belangrijk'], ['soon', 'Komende dagen']];
+    G.forEach(([g, label]) => {
+      const l = items.filter((i) => i.g === g); if (!l.length) return;
+      h += '<div class="nd-grp">' + label + '</div>' + l.map((i) => rowHtml('a', i)).join('');
+    });
+    if (!items.length) h += '<p class="nd-s" style="margin:8px 0">Niets dat vandaag of de komende dagen aandacht nodig heeft.</p>';
     return h;
   }
 
@@ -196,13 +185,13 @@
   view.addEventListener('mousemove', (e) => { if (e.target.closest && e.target.closest('#dashSvg')) chartHover(e); });
   view.addEventListener('mouseleave', chartLeave, true);
 
-  const TITLES = { okr: 'OKR-stand', att: 'Eerst kijken: aandacht nodig', rem: 'Herinneringen voor jou', chart: 'Views per week' };
-  const FLEX = { okr: '1 1 300px', att: '1 1 480px', rem: '1 1 300px', chart: '1 1 100%' };
+  const TITLES = { okr: 'OKR-stand', att: 'Vandaag', chart: 'Views per week' };
+  const FLEX = { okr: '1 1 100%', att: '1 1 100%', chart: '1 1 100%' };
   function okrHtml() {
     const o = DATA.okr; if (!o) return '<p class="nd-s">Nog geen OKR-bestand. <button class="nd-link" data-act="goOkr">Upload de Excel</button></p>';
     return o.rows.map((r) => '<div style="margin:0 0 12px"><div class="nd-s">' + esc(r.label) + '</div><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:20px">' + (r.stand != null ? nl.format(r.stand) : 'Leeg') + '</b><span class="nd-s">doel ' + esc(typeof r.doel === 'number' ? nl.format(r.doel) : r.doel) + (r.pct != null ? ' \u00b7 ' + r.pct + '%' : '') + '</span></div>' + (r.note ? '<div class="nd-s" style="font-size:11px;opacity:.7;margin-top:2px">' + esc(r.note) + '</div>' : '') + (r.pct != null ? '<div style="height:6px;border-radius:99px;background:var(--panel-hover);margin-top:4px"><div style="height:6px;border-radius:99px;background:var(--accent);width:' + Math.min(100, r.pct) + '%"></div></div>' : '') + '</div>').join('') + '<div class="nd-s">Bijgewerkt ' + esc(o.when) + ' \u00b7 <button class="nd-link" data-act="goOkr">naar OKR</button></div>';
   }
-  function body(id) { return id === 'okr' ? okrHtml() : id === 'att' ? listHtml('a') : id === 'rem' ? listHtml('r') : chartHtml(); }
+  function body(id) { return id === 'okr' ? okrHtml() : id === 'att' ? listHtml() : chartHtml(); }
   function draw() {
     const o = order();
     view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 class="nd-h2" style="margin:0;font-size:20px">Dashboard</h2><button class="nd-link" data-act="edit">' + (st.edit ? 'Klaar met aanpassen' : 'Indeling aanpassen') + '</button></div><div class="nd-grid">' +
@@ -223,10 +212,6 @@
       } else if (a === 'done' && (k === 'r' || k === 't')) {
         await sbUpdate('personal_todos', 'id=eq.' + id, { done_at: new Date().toISOString() });
         DATA.todos.find((t) => t.id === id).done_at = new Date().toISOString(); st.undo = { k: k === 't' ? 'a' : 'r', id, todo: k === 't' };
-      } else if (a === 'later') {
-        const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0);
-        await sbUpdate('personal_todos', 'id=eq.' + id, { snooze_until: d.toISOString() });
-        DATA.todos.find((t) => t.id === id).snooze_until = d.toISOString(); st.undo = { k: 'r', id, later: true };
       } else if (a === 'undo' && st.undo) {
         const u = st.undo;
         if (u.k === 'a' && !u.todo) { await sbUpdate('project_steps', 'id=eq.' + u.id, { status: 'pending', completed_date: null }); DATA.doneSteps = DATA.doneSteps.filter((x) => x !== u.id); }
