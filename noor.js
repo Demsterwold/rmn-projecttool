@@ -18,6 +18,7 @@
   nav.insertBefore(dashBtn, nav.firstChild);
   const live = $('navLiveShows'); if (live) live.textContent = 'Cijfers';
   const view = document.createElement('div'); view.id = 'dashView'; view.className = 'hidden';
+  const todoHost = document.createElement('div'); todoHost.id = 'miscTasksWrap'; todoHost.style.marginTop = '16px';
   $('homeView').parentNode.insertBefore(view, $('homeView'));
   const css = document.createElement('style');
   css.textContent = `
@@ -87,6 +88,7 @@
       let video = []; try { const vs = await sbSelect('okr_snapshots', 'select=video&order=uploaded_at.desc&limit=1'); video = ((vs[0] && vs[0].video) || []).map((b) => ({ n: b.brand, m: b.bbw.map((v, i) => (v == null && b.yt[i] == null) ? null : (v || 0) + (b.yt[i] || 0)) })); } catch (e) {}
       DATA = { video, okr, pn: Object.fromEntries(projects.map((p) => [p.id, p.name])), steps, todos, shows, stats, doneSteps: [] };
       draw();
+      if (typeof loadPersonalTodos === 'function') loadPersonalTodos();
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon het dashboard niet laden (' + esc(e.message) + ').<br><button class="small" onclick="showDashboard()">Opnieuw proberen</button></div>'; }
   }
 
@@ -205,6 +207,8 @@
     const o = order();
     view.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 class="nd-h2" style="margin:0;font-size:20px">Dashboard</h2><button class="nd-link" data-act="edit">' + (st.edit ? 'Klaar met aanpassen' : 'Indeling aanpassen') + '</button></div><div class="nd-grid">' +
       o.map((id, i) => '<section class="nd-card" style="flex:' + FLEX[id] + ';order:' + i + '"><h3>' + TITLES[id] + '</h3>' + (st.edit ? '<div class="nd-ctl"><button data-act="mv" data-id="' + id + '" data-d="-1">\u2190</button><button data-act="mv" data-id="' + id + '" data-d="1">\u2192</button></div>' : '') + body(id) + '</section>').join('') + '</div>';
+    view.appendChild(todoHost);
+    if (!todoHost.firstChild && typeof loadPersonalTodos === 'function') loadPersonalTodos();
   }
 
   // --- acties ---
