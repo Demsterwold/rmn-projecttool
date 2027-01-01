@@ -3915,8 +3915,10 @@ async function showTaskReviewModal(noteId, projectId) {
   const tasks = Array.isArray(note.proposed_tasks) ? note.proposed_tasks : [];
   const allProjects = await sbSelect('projects', 'select=id,name,type&order=name.asc');
   renderModal(`
-    <h2>Voorgestelde taken</h2>
-    <div class="hint">Vink aan wat je wil toevoegen, pas zo nodig de tekst, het project of het spoor aan.</div>
+    <h2>Meeting verwerkt</h2>
+    ${note.summary ? `<h3 class="meeting-modal-subhead">Besproken</h3><div class="meeting-summary-text" style="white-space:pre-wrap;margin-bottom:14px">${escapeHtml(note.summary)}</div><div class="hint">Deze samenvatting en de besluiten zijn opgeslagen bij dit project, onder Meetings. De opname en het transcript zijn verwijderd.</div>` : ''}
+    <h3 class="meeting-modal-subhead">Voorgestelde taken</h3>
+    ${tasks.length ? '<div class="hint">Vink aan wat je wil toevoegen, pas zo nodig de tekst, het project of het spoor aan.</div>' : ''}
     <div id="taskReviewList" class="task-review-list">
       ${tasks.map((t, i) => `
         <div class="task-review-row">
@@ -3929,12 +3931,12 @@ async function showTaskReviewModal(noteId, projectId) {
             ${['productie','marketing','distributie','algemeen','taken'].map(tr => `<option value="${tr}" ${tr === (t.track || 'algemeen') ? 'selected' : ''}>${tr}</option>`).join('')}
           </select>
         </div>
-      `).join('') || '<div class="state-msg">Geen taken gevonden in dit transcript.</div>'}
+      `).join('') || '<div class="state-msg">Geen taken gevonden. Er hoeft niets verwerkt te worden.</div>'}
     </div>
-    <div class="modal-actions"><button class="ghost" id="modalCancel">Sluiten</button><button class="primary" id="modalApply">Geselecteerde taken toevoegen</button></div>
+    <div class="modal-actions"><button class="ghost" id="modalCancel">Sluiten</button>${tasks.length ? '<button class="primary" id="modalApply">Geselecteerde taken toevoegen</button>' : ''}</div>
   `);
-  document.getElementById('modalCancel').onclick = closeModal;
-  document.getElementById('modalApply').onclick = async () => {
+  document.getElementById('modalCancel').onclick = async () => { if (!tasks.length) { try { await sbUpdate('meeting_notes', 'id=eq.' + noteId, { status: 'applied' }); } catch (e) {} refreshProjectView(projectId); } closeModal(); };
+  if (document.getElementById('modalApply')) document.getElementById('modalApply').onclick = async () => {
     const btn = document.getElementById('modalApply');
     btn.disabled = true; btn.textContent = 'Bezig\u2026';
     let added = 0;
