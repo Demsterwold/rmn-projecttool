@@ -122,6 +122,28 @@
       '<div class="nt-lab">' + o.parts.filter((p) => !o.hideZero || p.v > 0).map((p) => '<span>' + esc(p.label) + ' ' + n(p.v) + (o.pct ? ' (' + Math.round(p.v / tot * 100) + '%)' : '') + '</span>').join('') + '</div></div>';
   };
 
+  // ---------- lijngrafiek per maand (videotitels) ----------
+  NT.monthLine = function (m) {
+    const total = m.yt.map((v, i) => (v == null && m.bb[i] == null ? null : (v || 0) + (m.bb[i] || 0)));
+    const series = [['Totaal', total, 'var(--text,#e8e6e0)', 3], ['YouTube', m.yt, '#ef4444', 1.8], ['Blue Billywig', m.bb, '#3b82f6', 1.8]];
+    const max = Math.max(0, ...total.map((v) => v || 0)); if (!max) return '';
+    const p = Math.pow(10, Math.floor(Math.log10(max))); const top = [1, 2, 2.5, 5, 10].map((f) => f * p).find((v) => v >= max);
+    const W = 800, H = 250, L = 52, R = 12, T = 12, B = 26;
+    const x = (i) => L + i * (W - L - R) / 11, y = (v) => T + (H - T - B) * (1 - v / top);
+    const short = (v) => v >= 1e6 ? (v / 1e6).toLocaleString('nl-NL') + ' mln' : v >= 1e3 ? (v / 1e3).toLocaleString('nl-NL') + 'K' : String(v);
+    const txt = 'fill="var(--text-dim,#8b8f99)" font-size="11"';
+    const grid = [0, .25, .5, .75, 1].map((f) => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(top * f) + '" y2="' + y(top * f) + '" stroke="var(--border,#2b2f38)"/><text x="' + (L - 8) + '" y="' + (y(top * f) + 4) + '" text-anchor="end" ' + txt + '>' + short(top * f) + '</text>').join('');
+    const axis = MON.map((mm, i) => '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" ' + txt + '>' + mm + '</text>').join('');
+    const lines = series.map(([label, vals, color, w]) => {
+      let d = '', pen = false;
+      vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i) + ' ' + y(v); pen = true; });
+      const dots = vals.map((v, i) => v == null ? '' : '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3" fill="' + color + '"><title>' + label + ' ' + MON[i] + ': ' + n(v) + '</title></circle>').join('');
+      return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linejoin="round"/>' + dots;
+    }).join('');
+    const legend = '<div class="nt-legend">' + series.map(([label, , color]) => '<span><i style="background:' + color + '"></i>' + label + '</span>').join('') + '</div>';
+    return '<div style="margin:10px 0 14px">' + legend + '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="Views per maand">' + grid + axis + lines + '</svg></div>';
+  };
+
   // ---------- detail: tegels als tabs + maandspecificatie ----------
   // cfg: {kind:'pod'|'vid', year, years:[..], getMonths(year)->{dl?,yt,bb}, extra(year)->html, onGo(value)}
   NT.mountDetail = function (el, cfg) {
@@ -157,7 +179,7 @@
       const foot = '<div class="nt-row" style="' + grid + ';font-weight:700"><span>Totaal</span><span></span>' + cols.map(([k]) => '<span class="num">' + (any(k) ? n(tot(k)) : '\u2013') + '</span>').join('') + '</div>';
       const yrs = cfg.years.length > 1 ? '<div class="nt-years">' + cfg.years.map((y) => '<button type="button" data-year="' + y + '" class="' + (y === st.year ? 'active' : '') + '">' + y + '</button>').join('') + '</div>' : '';
       const note = vid && st.year === 2026 && m.bb[11] == null ? '<div class="nt-note">Blue Billywig van december volgt nog, dit is dus een ondergrens.</div>' : '';
-      el.innerHTML = yrs + '<div class="nt-tabs">' + tabs + '</div>' + note + '<div class="nt-tbl">' + head + rows + foot + '</div>' + (cfg.extra ? cfg.extra(st.year) : '');
+      el.innerHTML = yrs + (vid && cfg.line ? NT.monthLine(m) : '') + '<div class="nt-tabs">' + tabs + '</div>' + note + '<div class="nt-tbl">' + head + rows + foot + '</div>' + (cfg.extra ? cfg.extra(st.year) : '');
       if (NT.fillArt) NT.fillArt(el);
     }
     el.onclick = (e) => {
@@ -207,7 +229,7 @@
       ]);
       const fst = fmts.length ? await sbSelect('show_stats', 'show_id=in.(' + fmts.map((f) => f.id).join(',') + ')&select=show_id,year,week_number,downloads,youtube_views,bb_views') : [];
       NT.mountDetail(body, {
-        kind: 'vid', years: [2026, 2027],
+        kind: 'vid', years: [2026, 2027], line: true,
         getMonths: (y) => NT.monthsFromVideo(vrows, y),
         extra: (y) => {
           const ytTotal = sum(NT.monthsFromVideo(vrows, y).yt);
