@@ -20,6 +20,11 @@
   .nt-head{display:flex;align-items:center;gap:10px;min-height:28px}
   .nt-logo{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--panel-hover,#22262e);flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text-dim,#8b8f99);font-size:15px}
   .nt-logo.lg{width:56px;height:56px;border-radius:10px;font-size:20px}
+  .nt-logo.nt-brand{background:none;border-radius:0}
+  .nt-brand img,.live-show-logo-lg.nt-brand img{width:100%;height:100%;object-fit:contain}
+  .live-show-logo-lg.nt-brand{background:none;border-radius:0}
+  .nt-brand img.nt-v-licht,[data-theme]:not([data-theme="dark"]) .nt-brand img.nt-v-donker{display:none}
+  [data-theme]:not([data-theme="dark"]) .nt-brand img.nt-v-licht{display:block}
   .nt-name{font-weight:600;font-size:14px;line-height:1.25}
   .nt-big{font-size:26px;font-weight:700;margin:8px 0 6px;letter-spacing:-.01em}
   .nt-bar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--border,#2b2f38)}
@@ -74,8 +79,15 @@
 
   // Logo: eigen afbeelding, anders de podcast-artwork van iTunes (zoals in Noor), anders initialen
   const artCache = {};
-  NT.logoHtml = function (name, url, big) {
+  // Vaste titellogo's voor video: transparant, een lichte en een donkere versie
+  const BRANDS = { 'Beleggers Belangen': 'beleggers', 'EW': 'ew', 'Fiets': 'fiets', 'Flow': 'flow', 'Formule 1': 'formule1', 'Happinez': 'happinez', 'Helden': 'helden', 'Landleven': 'landleven', 'Plus': 'plus', 'Psych': 'psychologie', 'Roots': 'roots', 'Truckstar': 'truckstar', 'YbH': 'yoga' };
+  NT.brandImgs = function (brand) {
+    const k = BRANDS[brand]; if (!k) return '';
+    return ['donker', 'licht'].map((v) => '<img class="nt-v-' + v + '" src="icons/logos/' + k + '-' + v + '.png?v=1" alt="' + (v === 'donker' ? esc(brand) : '') + '">').join('');
+  };
+  NT.logoHtml = function (name, url, big, brand) {
     const cls = 'nt-logo' + (big ? ' lg' : '');
+    if (!url && brand && BRANDS[brand]) return '<div class="nt-logo lg nt-brand">' + NT.brandImgs(brand) + '</div>';
     return url ? '<img class="' + cls + '" src="' + esc(url) + '" alt="">' : '<div class="' + cls + '" data-art="' + esc(name) + '">' + esc(NT.initials(name)) + '</div>';
   };
   NT.fillArt = function (root) {
@@ -99,7 +111,7 @@
   NT.card = function (o) {
     const tot = sum(o.parts.map((p) => p.v)) || 1;
     return '<div class="nt-card" data-go="' + esc(o.open) + '" data-name="' + esc(o.name.toLowerCase()) + '">' +
-      '<div class="nt-head">' + (o.showLogo ? NT.logoHtml(o.name, o.logo) : '') + '<div class="nt-name">' + esc(o.name) + '</div></div>' +
+      '<div class="nt-head">' + (o.showLogo ? NT.logoHtml(o.name, o.logo, false, o.brand) : '') + '<div class="nt-name">' + esc(o.name) + '</div></div>' +
       '<div class="nt-big">' + n(o.total) + '</div>' +
       '<div class="nt-bar">' + o.parts.filter((p) => p.v > 0).map((p) => '<i class="nt-' + p.c + '" style="width:' + (p.v / tot * 100) + '%"></i>').join('') + '</div>' +
       '<div class="nt-lab">' + o.parts.filter((p) => !o.hideZero || p.v > 0).map((p) => '<span>' + esc(p.label) + ' ' + n(p.v) + (o.pct ? ' (' + Math.round(p.v / tot * 100) + '%)' : '') + '</span>').join('') + '</div></div>';
@@ -173,7 +185,7 @@
     const show = (await sbSelect('live_shows', 'id=eq.' + showId + '&select=*'))[0]; if (!show) return;
     const brand = show.video_brand; const isVideoTitle = show.audio_type === 'video' && brand;
     const panel = document.createElement('div'); panel.id = 'noorTegels_' + showId; panel.style.cssText = 'margin:4px 0 18px';
-    const head = '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(show.name, show.logo_url, true) + '<div><div class="nt-name" style="font-size:16px">' + esc(show.name) + '</div><div class="nt-note" style="margin:2px 0 0">' + (isVideoTitle ? 'Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.' : 'Downloads uit Springcast of Omny, YouTube-views van de podcast en Blue Billywig apart.') + '</div></div></div>';
+    const head = '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(show.name, show.logo_url, true, isVideoTitle ? brand : null) + '<div><div class="nt-name" style="font-size:16px">' + esc(show.name) + '</div><div class="nt-note" style="margin:2px 0 0">' + (isVideoTitle ? 'Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.' : 'Downloads uit Springcast of Omny, YouTube-views van de podcast en Blue Billywig apart.') + '</div></div></div>';
     const body = document.createElement('div'); panel.innerHTML = head; panel.appendChild(body);
     host.insertBefore(panel, host.firstChild);
     const go = (v) => { if (v.indexOf('show:') === 0) openShow(v.slice(5)); };
