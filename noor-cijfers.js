@@ -45,23 +45,43 @@
     const inp = document.getElementById('newShowName'); if (inp) inp.placeholder = vid ? '+ videoformat toevoegen' : '+ podcast toevoegen';
     const h3 = document.querySelector('#liveShowsView .cmp-head h3'); if (h3) h3.textContent = (vid ? 'Vergelijk videoformats (' : 'Vergelijk lopende podcasts (') + cmpYear() + ')';
   }
-  // Videotegels per titel: totaal 2026 met verdeling YouTube en Blue Billywig, klik voor de maanden
-  const fmt = new Intl.NumberFormat('nl-NL'), FULL = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
-  const openTile = {};
+  // Overzichtstegels: bij Video per titel (YouTube en Blue Billywig), bij Podcasts per podcast met logo. Klik opent de projectpagina.
+  const fmt = new Intl.NumberFormat('nl-NL');
   const escH = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  function vidTiles() {
-    let box = document.getElementById('noorVidTiles'); const grid = document.querySelector('.live-shows-grid');
-    const on = kind() === 'vid' && monthly() && VIDEO && VIDEO.length;
+  const sum = (a) => (a || []).reduce((t, v) => t + (v || 0), 0);
+  function manageGrid() {
+    const grid = document.querySelector('.live-shows-grid'); if (!grid || (grid.parentNode && grid.parentNode.id === 'noorManage')) return;
+    const d = document.createElement('details'); d.id = 'noorManage'; d.style.margin = '14px 0';
+    d.innerHTML = '<summary style="cursor:pointer;color:var(--text-dim);font-size:13px;padding:6px 0">Titels beheren (logo wijzigen, verwijderen)</summary>';
+    grid.parentNode.insertBefore(d, grid); d.appendChild(grid);
+  }
+  function tiles() {
+    let box = document.getElementById('noorVidTiles'); const grid = document.querySelector('.live-shows-grid'); const NT = window.NoorTegels;
+    const vid = kind() === 'vid';
+    const on = NT && grid && (vid ? (monthly() && VIDEO && VIDEO.length) : true);
     if (!on) { if (box) box.remove(); return; }
-    if (!box) { box = document.createElement('div'); box.id = 'noorVidTiles'; if (grid && grid.parentNode) grid.parentNode.insertBefore(box, grid); else return; }
-    const sum = (a) => (a || []).reduce((t, v) => t + (v || 0), 0);
-    const tiles = VIDEO.map((b) => ({ b, yt: sum(b.yt), bbw: sum(b.bbw) })).filter((t) => t.yt + t.bbw > 0).sort((x, y) => (y.yt + y.bbw) - (x.yt + x.bbw));
-    box.innerHTML = '<div class="nd-s" style="margin:12px 0 6px">Video per titel, 2026. YouTube is het totaal van het kanaal (podcasts inbegrepen), Blue Billywig komt uit de OKR-Excel. Blue Billywig van december volgt.</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">' + tiles.map((t) => {
-      const tot = t.yt + t.bbw, py = Math.round(t.yt / tot * 100), open = openTile[t.b.brand];
-      const months = open ? '<div style="margin-top:8px;font-size:12px">' + FULL.map((m, i) => { const y = t.b.yt[i], w = t.b.bbw[i]; return (y == null && w == null) ? '' : '<div style="display:flex;justify-content:space-between;gap:8px"><span>' + m + '</span><span>' + fmt.format(y || 0) + ' YT \u00b7 ' + (w == null ? '\u2013' : fmt.format(w)) + ' BBW</span></div>'; }).join('') + '</div>' : '';
-      return '<div class="nd-card" data-vt="' + escH(t.b.brand) + '" style="cursor:pointer"><b>' + escH(t.b.brand) + '</b><div class="okr-big" style="font-size:22px">' + fmt.format(tot) + '</div><div style="height:6px;border-radius:99px;background:var(--orange,#F97316);overflow:hidden;margin:6px 0"><div style="height:6px;width:' + py + '%;background:var(--accent,#888)"></div></div><div class="nd-s" style="display:flex;justify-content:space-between"><span>YouTube ' + fmt.format(t.yt) + ' (' + py + '%)</span><span>BBW ' + fmt.format(t.bbw) + '</span></div>' + months + '</div>';
-    }).join('') + '</div>';
-    box.onclick = (e) => { const c = e.target.closest('[data-vt]'); if (!c) return; const k = c.dataset.vt; openTile[k] = !openTile[k]; vidTiles(); };
+    manageGrid();
+    const wrap = document.getElementById('noorManage');
+    if (!box) { box = document.createElement('div'); box.id = 'noorVidTiles'; wrap.parentNode.insertBefore(box, wrap); }
+    const shows = window.__comparisonShows || []; let items;
+    if (vid) {
+      items = VIDEO.map((b) => {
+        const yt = sum(b.yt), bbw = sum(b.bbw), sh = shows.find((s) => isVid(s) && s.video_brand === b.brand);
+        return { name: b.brand, total: yt + bbw, parts: [{ c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bbw }], pct: true, open: sh ? 'show:' + sh.id : '' };
+      }).filter((t) => t.total > 0);
+    } else {
+      const st = window.__comparisonStats || [];
+      items = shows.filter((s) => !isVid(s)).map((s) => {
+        const r = st.filter((x) => x.show_id === s.id), dl = sum(r.map((x) => x.downloads)), yt = sum(r.map((x) => x.youtube_views)), bb = sum(r.map((x) => x.bb_views));
+        return { name: s.name, logo: s.logo_url, showLogo: true, hideZero: true, total: dl, parts: [{ c: 'dl', label: 'Downloads', v: dl }, { c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bb }], open: 'show:' + s.id };
+      }).filter((t) => t.parts.some((p) => p.v > 0));
+    }
+    items.sort((x, y) => y.total - x.total);
+    const note = vid ? 'Video per titel, 2026. YouTube is het totaal van het kanaal (podcasts inbegrepen), Blue Billywig komt uit de OKR-Excel. Klik op een titel voor de maanden per platform en de formats erbinnen.'
+      : 'Podcasts, ' + cmpYear() + '. Downloads uit Springcast of Omny, YouTube en Blue Billywig apart. Klik op een podcast voor de weken en maanden per platform.';
+    box.innerHTML = '<div class="nd-s" style="margin:12px 0 8px">' + note + '</div><div class="nt-grid">' + items.map((t) => NT.card(t)).join('') + '</div>';
+    NT.fillArt(box);
+    box.onclick = (e) => { const c = e.target.closest('[data-go]'); if (!c || !c.dataset.go) return; if (c.dataset.go.indexOf('show:') === 0) openShow(c.dataset.go.slice(5)); };
   }
   function withView(fn) {
     const o = { s: window.__comparisonShows, t: window.__comparisonStats }; const v = view();
@@ -79,7 +99,7 @@
       let inner = withView(c0); if (monthly()) inner = inner.replace(/<div class="cmp-top-row">[\s\S]*?<\/div>\s*<\/div>/, '');
       return '<div style="display:flex;flex-wrap:wrap;align-items:flex-start">' + tabs.replace('margin-bottom:10px', 'margin-bottom:10px;display:inline-flex') + yr + '</div>' + inner;
     };
-    window.refreshComparisonChart = function () { if (kind() === 'vid') ensureVideo(); withView(r0); applyTiles(); vidTiles(); const w = document.getElementById('comparisonChartWrap'); if (w && kind() === 'vid' && !monthly() && w.querySelector('.state-msg')) w.querySelector('.state-msg').textContent = 'Nog geen weekcijfers voor video in dit jaar. Voeg hieronder een videoformat toe en vul de weekcijfers in.'; };
+    window.refreshComparisonChart = function () { if (kind() === 'vid') ensureVideo(); withView(r0); applyTiles(); tiles(); const w = document.getElementById('comparisonChartWrap'); if (w && kind() === 'vid' && !monthly() && w.querySelector('.state-msg')) w.querySelector('.state-msg').textContent = 'Nog geen weekcijfers voor video in dit jaar. Voeg hieronder een videoformat toe en vul de weekcijfers in.'; };
     window.__noorSetYear = function (y) { window.__noorYear = y; const st = cmpState(); st.monthKey = null; st.hidden = []; loadLiveShows(); };
     window.__noorSetKind = function (k) { window[KEY] = k; window.refreshComparisonChart(); };
 

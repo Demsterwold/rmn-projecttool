@@ -8,6 +8,9 @@ drop policy if exists video_stats_owner on public.video_stats;
 create policy video_stats_owner on public.video_stats for all to public
  using (auth.uid() = '3ad6397b-85ef-4ee1-8cbc-1112cdab3bed'::uuid)
  with check (auth.uid() = '3ad6397b-85ef-4ee1-8cbc-1112cdab3bed'::uuid);
+-- LET OP: zo is het uitgevoerd: januari t/m november (YouTube en Blue Billywig) komen uit de OKR-Excel (laatste okr_snapshot),
+-- alleen december YouTube komt uit YouTube Studio (afspraak 2 jan 2027). De rijen hieronder zijn de Studio-cijfers ter referentie;
+-- ze zijn voor jan t/m nov NIET in de tabel gezet (on conflict do nothing over de Excel-waarden).
 -- YouTube 2026: totaal kanaalbereik per maand uit YouTube Studio (2 jan 2027)
 insert into public.video_stats (brand, year, month, yt_views) values
 ('Psych',2026,1,3983),
