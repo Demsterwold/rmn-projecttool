@@ -8,7 +8,11 @@
   let VIDEO = null, loading = false;
   async function ensureVideo() {
     if (VIDEO || loading || typeof sbSelect !== 'function') return; loading = true;
-    try { const r = await sbSelect('okr_snapshots', 'select=video&order=uploaded_at.desc&limit=1'); VIDEO = (r[0] && r[0].video) || []; } catch (e) { VIDEO = []; }
+    try {
+      const V = typeof window.__noorVideoStats === 'function' ? await window.__noorVideoStats(2026) : null;
+      if (V) VIDEO = Object.keys(V.by).map((k) => ({ brand: k, bbw: V.by[k].bbw, yt: V.by[k].yt }));
+      else { const r = await sbSelect('okr_snapshots', 'select=video&order=uploaded_at.desc&limit=1'); VIDEO = (r[0] && r[0].video) || []; }
+    } catch (e) { VIDEO = []; }
     loading = false; try { window.refreshComparisonChart(); } catch (e) {}
   }
   const isVid = (s) => s.audio_type === 'video';
@@ -41,6 +45,24 @@
     const inp = document.getElementById('newShowName'); if (inp) inp.placeholder = vid ? '+ videoformat toevoegen' : '+ podcast toevoegen';
     const h3 = document.querySelector('#liveShowsView .cmp-head h3'); if (h3) h3.textContent = (vid ? 'Vergelijk videoformats (' : 'Vergelijk lopende podcasts (') + cmpYear() + ')';
   }
+  // Videotegels per titel: totaal 2026 met verdeling YouTube en Blue Billywig, klik voor de maanden
+  const fmt = new Intl.NumberFormat('nl-NL'), FULL = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  const openTile = {};
+  const escH = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function vidTiles() {
+    let box = document.getElementById('noorVidTiles'); const grid = document.querySelector('.live-shows-grid');
+    const on = kind() === 'vid' && monthly() && VIDEO && VIDEO.length;
+    if (!on) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.id = 'noorVidTiles'; if (grid && grid.parentNode) grid.parentNode.insertBefore(box, grid); else return; }
+    const sum = (a) => (a || []).reduce((t, v) => t + (v || 0), 0);
+    const tiles = VIDEO.map((b) => ({ b, yt: sum(b.yt), bbw: sum(b.bbw) })).filter((t) => t.yt + t.bbw > 0).sort((x, y) => (y.yt + y.bbw) - (x.yt + x.bbw));
+    box.innerHTML = '<div class="nd-s" style="margin:12px 0 6px">Video per titel, 2026. YouTube is het totaal van het kanaal (podcasts inbegrepen), Blue Billywig komt uit de OKR-Excel. Blue Billywig van december volgt.</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">' + tiles.map((t) => {
+      const tot = t.yt + t.bbw, py = Math.round(t.yt / tot * 100), open = openTile[t.b.brand];
+      const months = open ? '<div style="margin-top:8px;font-size:12px">' + FULL.map((m, i) => { const y = t.b.yt[i], w = t.b.bbw[i]; return (y == null && w == null) ? '' : '<div style="display:flex;justify-content:space-between;gap:8px"><span>' + m + '</span><span>' + fmt.format(y || 0) + ' YT \u00b7 ' + (w == null ? '\u2013' : fmt.format(w)) + ' BBW</span></div>'; }).join('') + '</div>' : '';
+      return '<div class="nd-card" data-vt="' + escH(t.b.brand) + '" style="cursor:pointer"><b>' + escH(t.b.brand) + '</b><div class="okr-big" style="font-size:22px">' + fmt.format(tot) + '</div><div style="height:6px;border-radius:99px;background:var(--orange,#F97316);overflow:hidden;margin:6px 0"><div style="height:6px;width:' + py + '%;background:var(--accent,#888)"></div></div><div class="nd-s" style="display:flex;justify-content:space-between"><span>YouTube ' + fmt.format(t.yt) + ' (' + py + '%)</span><span>BBW ' + fmt.format(t.bbw) + '</span></div>' + months + '</div>';
+    }).join('') + '</div>';
+    box.onclick = (e) => { const c = e.target.closest('[data-vt]'); if (!c) return; const k = c.dataset.vt; openTile[k] = !openTile[k]; vidTiles(); };
+  }
   function withView(fn) {
     const o = { s: window.__comparisonShows, t: window.__comparisonStats }; const v = view();
     window.__comparisonShows = v.shows; window.__comparisonStats = v.stats;
@@ -57,7 +79,7 @@
       let inner = withView(c0); if (monthly()) inner = inner.replace(/<div class="cmp-top-row">[\s\S]*?<\/div>\s*<\/div>/, '');
       return '<div style="display:flex;flex-wrap:wrap;align-items:flex-start">' + tabs.replace('margin-bottom:10px', 'margin-bottom:10px;display:inline-flex') + yr + '</div>' + inner;
     };
-    window.refreshComparisonChart = function () { if (kind() === 'vid') ensureVideo(); withView(r0); applyTiles(); const w = document.getElementById('comparisonChartWrap'); if (w && kind() === 'vid' && !monthly() && w.querySelector('.state-msg')) w.querySelector('.state-msg').textContent = 'Nog geen weekcijfers voor video in dit jaar. Voeg hieronder een videoformat toe en vul de weekcijfers in.'; };
+    window.refreshComparisonChart = function () { if (kind() === 'vid') ensureVideo(); withView(r0); applyTiles(); vidTiles(); const w = document.getElementById('comparisonChartWrap'); if (w && kind() === 'vid' && !monthly() && w.querySelector('.state-msg')) w.querySelector('.state-msg').textContent = 'Nog geen weekcijfers voor video in dit jaar. Voeg hieronder een videoformat toe en vul de weekcijfers in.'; };
     window.__noorSetYear = function (y) { window.__noorYear = y; const st = cmpState(); st.monthKey = null; st.hidden = []; loadLiveShows(); };
     window.__noorSetKind = function (k) { window[KEY] = k; window.refreshComparisonChart(); };
 

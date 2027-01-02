@@ -53,41 +53,53 @@
   }
   // Live cijfers uit Noor (weekcijfers per titel). Maand van een ISO-week = maand van de donderdag.
   function weekMonth(y, w) { const j4 = new Date(Date.UTC(y, 0, 4)); const dow = j4.getUTCDay() || 7; const th = new Date(j4.getTime() + ((w - 1) * 7 - (dow - 1) + 3) * 86400000); return th.getUTCMonth(); }
-  async function liveStats() {
-    let rows = []; try { rows = await sbSelect('show_stats', 'select=week_number,downloads,youtube_views,bb_views&year=eq.2026&limit=5000'); } catch (e) { return null; }
+  async function liveStats(yr) {
+    yr = yr || 2026; let rows = []; try { rows = await sbSelect('show_stats', 'select=week_number,downloads,youtube_views,bb_views&year=eq.' + yr + '&limit=5000'); } catch (e) { return null; }
     const dl = Array(12).fill(0), yt = Array(12).fill(0), bb = Array(12).fill(0); let lastWeek = 0;
-    rows.forEach((r) => { const m = weekMonth(2026, r.week_number); dl[m] += r.downloads || 0; yt[m] += r.youtube_views || 0; bb[m] += r.bb_views || 0; if ((r.downloads || r.youtube_views || r.bb_views) && r.week_number > lastWeek) lastWeek = r.week_number; });
+    rows.forEach((r) => { const m = weekMonth(yr, r.week_number); dl[m] += r.downloads || 0; yt[m] += r.youtube_views || 0; bb[m] += r.bb_views || 0; if ((r.downloads || r.youtube_views || r.bb_views) && r.week_number > lastWeek) lastWeek = r.week_number; });
     return { dl, yt, bb, lastWeek };
   }
-  function standen(S, L) {
+  // Videocijfers per titel per maand (YouTube-kanaaltotaal + Blue Billywig), tabel video_stats
+  async function videoStats(yr) {
+    let rows = []; try { rows = await sbSelect('video_stats', 'select=brand,month,yt_views,bbw_views&year=eq.' + yr + '&limit=3000'); } catch (e) { return null; }
+    if (!rows.length) return null;
+    const by = {}, yt = Array(12).fill(0), bb = Array(12).fill(0);
+    rows.forEach((r) => { const b = by[r.brand] || (by[r.brand] = { yt: Array(12).fill(null), bbw: Array(12).fill(null) }); b.yt[r.month - 1] = r.yt_views; b.bbw[r.month - 1] = r.bbw_views; yt[r.month - 1] += r.yt_views || 0; bb[r.month - 1] += r.bbw_views || 0; });
+    return { by, yt, bb };
+  }
+  window.__noorVideoStats = videoStats;
+  function standen(S, L, V) {
     const c = compute(S);
     // KR3: podcastbereik = downloads + YouTube over heel 2026, uit de weekcijfers in Noor (Excel alleen als Noor niets heeft)
     let kr3 = tot(c.pm, 0, 12), n3 = 'Uit de Excel (Noor heeft nog geen weekcijfers)';
-    if (L && L.lastWeek) { kr3 = tot(L.dl, 0, 12) + tot(L.yt, 0, 12); n3 = 'Downloads plus YouTube, week 1 t/m ' + L.lastWeek + ' uit Noor (zelfde cijfers als onder Cijfers)'; }
+    if (L && L.lastWeek) { kr3 = tot(L.dl, 0, 12) + tot(L.yt, 0, 12) + tot(L.bb, 0, 12); n3 = 'Downloads plus YouTube plus Blue Billywig, week 1 t/m ' + L.lastWeek + ' uit Noor (zelfde cijfers als onder Cijfers)'; }
     // KR2: videobereik Q4. Excel bevat ook video buiten de podcasts, Noor alleen de titels die daar staan. Dus: Excel-maanden blijven staan, maanden daarna vult Noor aan.
     let kr2 = tot(c.vm, 9, 12), n2 = 'Okt t/m ' + MONTHS[Math.max(c.vl, 9)] + ' uit de Excel (alle video)';
-    if (L) { let extra = 0, first = Math.max(c.vl + 1, 9); for (let m = first; m < 12; m++) extra += (L.yt[m] || 0) + (L.bb[m] || 0); if (extra > 0) { kr2 += extra; n2 += ' plus ' + MONTHS[first] + ' uit Noor-weekcijfers (alleen titels in Noor, dus een ondergrens)'; } }
+    if (V) {
+      kr2 = tot(V.yt, 9, 12) + tot(V.bb, 9, 12);
+      n2 = 'Okt t/m dec: YouTube-kanaaltotaal plus Blue Billywig per titel' + (V.bb[11] ? '' : ' (Blue Billywig van december volgt nog, dus een ondergrens)');
+    } else if (L) { let extra = 0, first = Math.max(c.vl + 1, 9); for (let m = first; m < 12; m++) extra += (L.yt[m] || 0) + (L.bb[m] || 0); if (extra > 0) { kr2 += extra; n2 += ' plus ' + MONTHS[first] + ' uit Noor-weekcijfers (alleen titels in Noor, dus een ondergrens)'; } }
     return { kr2, n2, kr3, n3, c };
   }
-  function summarize(S, L) {
-    const st = standen(S, L);
+  function summarize(S, L, V) {
+    const st = standen(S, L, V);
     const rows = S.krs.map((k) => { let stand = null, note = ''; const doel = num(k.q4);
       if (k.n === '2') { stand = st.kr2; note = st.n2; } else if (k.n === '3') { stand = st.kr3; note = st.n3; } else stand = num(k.stand);
       return { label: k.label, stand, note, doel: typeof k.q4 === 'number' ? k.q4 : k.q4, pct: stand != null && doel ? Math.round(stand / doel * 100) : null }; });
     return { rows, when: new Date(S.uploaded_at).toLocaleDateString('nl-NL') };
   }
-  window.__noorOkrSummary = async function () { const r = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1'); return r[0] ? summarize(r[0], await liveStats()) : null; };
+  window.__noorOkrSummary = async function () { const r = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1'); return r[0] ? summarize(r[0], await liveStats(2026), await videoStats(2026)) : null; };
   async function load() {
     view.innerHTML = '<div class="state-msg">Laden\u2026</div>';
     try {
       const rows = await sbSelect('okr_snapshots', 'select=*&order=uploaded_at.desc&limit=1');
       let notes = []; try { notes = await sbSelect('okr_notes', 'select=*&order=created_at.desc&limit=8'); } catch (e) {}
       try { const td = new Date().toISOString().slice(0, 10); A.people = [{ id: 'me', name: 'Ik', capacity: 36 }].concat((await sbSelect('team_members', 'select=id,name,is_manager,capacity,active_to&order=order_num.asc')).filter((p) => !p.is_manager && !(p.active_to && p.active_to <= td))); A.list = await sbSelect('format_assignments', 'select=*&order=created_at.asc'); } catch (e) { A.people = []; A.list = []; }
-      A.live = await liveStats();
+      A.live = await liveStats(2026); A.vid = await videoStats(2026); A.live27 = await liveStats(2027); A.vid27 = await videoStats(2027);
       draw(rows[0] || null, notes);
     } catch (e) { view.innerHTML = '<div class="state-msg">Kon OKR niet laden (' + esc(e.message) + ').</div>'; }
   }
-  const A = { people: [], list: [], add: null, live: null };
+  const A = { people: [], list: [], add: null, live: null, vid: null, live27: null, vid27: null, year: 2026 };
   const fkey = (f) => (f.brand || '') + '|' + f.format;
   function fmtRow(f) {
     const k = fkey(f), mine = A.list.filter((x) => x.format_key === k); const nm = (id) => (A.people.find((p) => p.id === id) || {}).name || '?';
@@ -100,12 +112,25 @@
     const m = {}; A.list.forEach((x) => { m[x.person_id] = (m[x.person_id] || 0) + Number(x.hours || 0); });
     return '<div style="margin:8px 0 12px">' + A.people.filter((p) => m[p.id] != null).map((p) => { const cap = Number(p.capacity) || 36, tt = Math.round(m[p.id] * 10) / 10, pc = Math.round(tt / cap * 100), over = tt > cap; return '<div style="margin:6px 0"><div class="nd-s" style="display:flex;justify-content:space-between"><span>' + esc(p.name) + '</span><span>' + tt + ' van ' + cap + ' u \u00b7 ' + pc + '%' + (over ? ' (te veel)' : '') + '</span></div><div style="height:6px;border-radius:99px;background:var(--panel-hover)"><div style="height:6px;border-radius:99px;background:' + (over ? 'var(--orange)' : 'var(--accent)') + ';width:' + Math.min(100, pc) + '%"></div></div></div>'; }).join('') + '</div>';
   }
+  function yearTabs() { return '<div class="type-toggle cmp-mode-toggle" style="margin:0 0 12px;display:inline-flex">' + [2026, 2027].map((y) => '<button type="button" class="' + (A.year === y ? 'active' : '') + '" data-yr="' + y + '">' + y + '</button>').join('') + '</div>'; }
+  function draw27(head) {
+    const L = A.live27, V = A.vid27; const vt = V ? tot(V.yt, 0, 12) + tot(V.bb, 0, 12) : 0, pt = L ? tot(L.dl, 0, 12) + tot(L.yt, 0, 12) + tot(L.bb, 0, 12) : 0;
+    const mrows = (a, b) => MONTHS.map((m, i) => ((a && a[i]) || (b && b[i])) ? '<div class="nd-row"><div class="nd-t">' + m + '</div><span class="nd-pill">' + nl.format((a && a[i] || 0) + (b && b[i] || 0)) + '</span></div>' : '').join('');
+    const podM = L ? L.dl.map((v, i) => v + L.yt[i] + L.bb[i]) : null;
+    let h = '<div class="okr-goal"><div class="okr-lbl">Doel 2027</div><div class="okr-obj">Nog te bepalen. De cijfers uit de wekelijkse meting komen hier alvast in.</div></div><div class="okr-lbl okr-sec">Kernresultaten</div><div class="okr-krs">';
+    h += '<section class="nd-card okr-kr"><div class="okr-kn">Video</div><div class="okr-kt">Totaal videobereik (YouTube-kanaaltotaal plus Blue Billywig)</div><div class="okr-big">' + (vt ? nl.format(vt) : 'Nog geen cijfers') + '</div><div class="okr-meta"><span>Doel</span><span>nog te bepalen</span></div>' + (V ? '<div class="okr-note">Per maand, alle titels bij elkaar</div>' + mrows(V.yt, V.bb) : '') + '</section>';
+    h += '<section class="nd-card okr-kr"><div class="okr-kn">Podcast</div><div class="okr-kt">Podcastbereik (downloads plus YouTube plus Blue Billywig)</div><div class="okr-big">' + (pt ? nl.format(pt) : 'Nog geen cijfers') + '</div><div class="okr-meta"><span>Doel</span><span>nog te bepalen</span></div>' + (L && L.lastWeek ? '<div class="okr-note">Week 1 t/m ' + L.lastWeek + ' uit Noor</div>' + mrows(podM, null) : '') + '</section></div>';
+    view.innerHTML = head + h;
+    bindTabs(); $('okrUp').onclick = () => $('okrFile').click(); $('okrFile').onchange = (e) => upload(e.target.files[0]);
+  }
+  function bindTabs() { view.querySelectorAll('[data-yr]').forEach((b) => { b.onclick = () => { A.year = Number(b.dataset.yr); load(); }; }); }
   function draw(S, notes) {
     const when0 = S ? new Date(S.uploaded_at).toLocaleDateString('nl-NL') : '';
-    let h = '<div class="okr-head"><div><h2>OKR</h2>' + (S ? '<div class="nd-s">Bijgewerkt op ' + when0 + ' \u00b7 ' + esc(S.filename || '') + '</div>' : '') + '</div><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>';
+    let h = '<div class="okr-head"><div><h2>OKR</h2>' + (S ? '<div class="nd-s">Bijgewerkt op ' + when0 + ' \u00b7 ' + esc(S.filename || '') + '</div>' : '') + '</div><div><input type="file" id="okrFile" accept=".xlsx,.xls" class="hidden"><button class="primary" id="okrUp">Nieuwe OKR-Excel uploaden</button></div></div>' + yearTabs();
+    if (A.year === 2027) { draw27(h); return; }
     if (!S) h += '<div class="nd-card"><p>Nog geen OKR-bestand. Upload de Excel van deze periode. Noor bewaart alleen de cijfers, niet het bestand zelf.</p></div>';
     else {
-      const c = compute(S); const SD = standen(S, A.live);
+      const c = compute(S); const SD = standen(S, A.live, A.vid);
       h += '<div class="okr-goal"><div class="okr-lbl">Doel</div><div class="okr-obj">' + esc(S.objective) + '</div></div><div class="okr-lbl okr-sec">Kernresultaten</div><div class="okr-krs">';
       S.krs.forEach((k) => {
         let stand = null, doel = num(k.q4), note = '';
@@ -132,7 +157,7 @@
       else if (a === 'cancel') { A.add = null; draw(S, notes); }
       else if (a === 'save') { if (typeof requireOwner === 'function' && !requireOwner()) return; const row = { id: uid('fa'), person_id: $('faP').value, label: b.dataset.l, hours: parseFloat($('faH').value) || 0, format_key: b.dataset.k }; try { await sbInsert('format_assignments', [row]); A.list.push(row); A.add = null; draw(S, notes); } catch (er) { alert('Opslaan lukte niet'); } }
       else if (a === 'del') { if (typeof requireOwner === 'function' && !requireOwner()) return; try { await sbDelete('format_assignments', 'id=eq.' + b.dataset.id); A.list = A.list.filter((x) => x.id !== b.dataset.id); draw(S, notes); } catch (er) { alert('Verwijderen lukte niet'); } } };
-    $('okrUp').onclick = () => $('okrFile').click();
+    bindTabs(); $('okrUp').onclick = () => $('okrFile').click();
     $('okrFile').onchange = (e) => upload(e.target.files[0]);
   }
   async function upload(file) {
