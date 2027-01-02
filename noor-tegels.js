@@ -21,8 +21,11 @@
   .nt-logo{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--panel-hover,#22262e);flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text-dim,#8b8f99);font-size:15px}
   .nt-logo.lg{width:56px;height:56px;border-radius:10px;font-size:20px}
   .nt-logo.nt-brand{background:none;border-radius:0}
-  .nt-brand img,.live-show-logo-lg.nt-brand img{width:100%;height:100%;object-fit:contain}
-  .live-show-logo-lg.nt-brand{background:none;border-radius:0}
+  .nt-logo.nt-brand,.nt-logo.lg.nt-brand{width:auto;max-width:100%;justify-content:flex-start}
+  /* alle titellogo's even hoog (maat van Flow); het vlak zelf blijft even hoog */
+  .nt-brand img,.live-show-logo-lg.nt-brand img{height:21px;width:auto;max-width:none;object-fit:contain}
+  .live-show-logo-lg.nt-brand{width:auto;display:flex;align-items:center;justify-content:center}
+  .live-show-logo-lg.nt-brand{background:none;border-radius:0;overflow:visible}
   .nt-brand img.nt-v-licht,[data-theme]:not([data-theme="dark"]) .nt-brand img.nt-v-donker{display:none}
   [data-theme]:not([data-theme="dark"]) .nt-brand img.nt-v-licht{display:block}
   .nt-name{font-weight:600;font-size:14px;line-height:1.25}
@@ -83,7 +86,7 @@
   const BRANDS = { 'Beleggers Belangen': 'beleggers', 'EW': 'ew', 'Fiets': 'fiets', 'Flow': 'flow', 'Formule 1': 'formule1', 'Happinez': 'happinez', 'Helden': 'helden', 'Landleven': 'landleven', 'Plus': 'plus', 'Psych': 'psychologie', 'Roots': 'roots', 'Truckstar': 'truckstar', 'YbH': 'yoga' };
   NT.brandImgs = function (brand) {
     const k = BRANDS[brand]; if (!k) return '';
-    return ['donker', 'licht'].map((v) => '<img class="nt-v-' + v + '" src="icons/logos/' + k + '-' + v + '.png?v=1" alt="' + esc(brand) + '" title="' + esc(brand) + '">').join('');
+    return ['donker', 'licht'].map((v) => '<img class="nt-v-' + v + '" src="icons/logos/' + k + '-' + v + '.png?v=2" alt="' + esc(brand) + '" title="' + esc(brand) + '">').join('');
   };
   // Staat het titellogo er, dan is de naam ernaast overbodig
   NT.hasBrand = (brand, url) => !url && !!BRANDS[brand];
