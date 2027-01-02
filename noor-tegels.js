@@ -125,23 +125,49 @@
   // ---------- lijngrafiek per maand (videotitels) ----------
   NT.monthLine = function (m) {
     const total = m.yt.map((v, i) => (v == null && m.bb[i] == null ? null : (v || 0) + (m.bb[i] || 0)));
-    const series = [['Totaal', total, 'var(--text,#e8e6e0)', 3], ['YouTube', m.yt, '#ef4444', 1.8], ['Blue Billywig', m.bb, '#3b82f6', 1.8]];
+    return NT.lineChart(MON, [['Totaal', total, 'var(--text,#e8e6e0)', 3], ['YouTube', m.yt, '#ef4444', 1.8], ['Blue Billywig', m.bb, '#3b82f6', 1.8]], 'Views per maand');
+  };
+  // Per week (podcasts): audio, YouTube, Blue Billywig en het totaal
+  NT.weekData = function (rows, year) {
+    const r = (rows || []).filter((x) => x.year === year).sort((a, b) => a.week_number - b.week_number);
+    if (!r.length) return null;
+    const last = r[r.length - 1].week_number, by = {}; r.forEach((x) => { by[x.week_number] = x; });
+    const labels = [], dl = [], yt = [], bb = [], total = [];
+    for (let w = 1; w <= last; w++) {
+      const x = by[w] || {}, v = [x.downloads, x.youtube_views, x.bb_views].map((a) => (a == null ? null : Number(a)));
+      labels.push('wk ' + w); dl.push(v[0]); yt.push(v[1]); bb.push(v[2]); total.push(v.every((a) => a == null) ? null : sum(v));
+    }
+    return { labels, dl, yt, bb, total };
+  };
+  NT.weekLine = function (rows, year) {
+    const d = NT.weekData(rows, year); if (!d) return '';
+    return NT.lineChart(d.labels, [['Totaal', d.total, 'var(--text,#e8e6e0)', 3], ['Audio', d.dl, '#a8a49a', 1.8], ['YouTube', d.yt, '#ef4444', 1.8], ['Blue Billywig', d.bb, '#3b82f6', 1.8]], 'Cijfers per week');
+  };
+  NT.weekTable = function (rows, year) {
+    const d = NT.weekData(rows, year); if (!d) return '';
+    const grid = 'grid-template-columns:minmax(60px,1fr) repeat(4,minmax(62px,auto))';
+    const cell = (v) => '<span class="num' + (v == null ? ' na' : '') + '">' + (v == null ? '\u2013' : n(v)) + '</span>';
+    const body = d.labels.map((l, i) => (d.total[i] == null ? '' : '<div class="nt-row" style="' + grid + '"><span>' + l + '</span>' + cell(d.dl[i]) + cell(d.yt[i]) + cell(d.bb[i]) + cell(d.total[i]) + '</div>')).reverse().join('');
+    return '<div class="nt-h3">Weekcijfers ' + year + '</div><div class="nt-tbl"><div class="nt-row h" style="' + grid + '"><span></span><span class="num">Audio</span><span class="num">YouTube</span><span class="num">Billywig</span><span class="num">Totaal</span></div>' + body + '</div>';
+  };
+  NT.lineChart = function (labels, series, aria) {
+    const total = series[0][1];
     const max = Math.max(0, ...total.map((v) => v || 0)); if (!max) return '';
     const p = Math.pow(10, Math.floor(Math.log10(max))); const top = [1, 2, 2.5, 5, 10].map((f) => f * p).find((v) => v >= max);
     const W = 800, H = 250, L = 52, R = 12, T = 12, B = 26;
-    const x = (i) => L + i * (W - L - R) / 11, y = (v) => T + (H - T - B) * (1 - v / top);
+    const len = labels.length, step = Math.ceil(len / 13), x = (i) => L + i * (W - L - R) / Math.max(1, len - 1), y = (v) => T + (H - T - B) * (1 - v / top);
     const short = (v) => v >= 1e6 ? (v / 1e6).toLocaleString('nl-NL') + ' mln' : v >= 1e3 ? (v / 1e3).toLocaleString('nl-NL') + 'K' : String(v);
     const txt = 'fill="var(--text-dim,#8b8f99)" font-size="11"';
     const grid = [0, .25, .5, .75, 1].map((f) => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(top * f) + '" y2="' + y(top * f) + '" stroke="var(--border,#2b2f38)"/><text x="' + (L - 8) + '" y="' + (y(top * f) + 4) + '" text-anchor="end" ' + txt + '>' + short(top * f) + '</text>').join('');
-    const axis = MON.map((mm, i) => '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" ' + txt + '>' + mm + '</text>').join('');
+    const axis = labels.map((mm, i) => (i % step ? '' : '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle" ' + txt + '>' + mm + '</text>')).join('');
     const lines = series.map(([label, vals, color, w]) => {
       let d = '', pen = false;
       vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i) + ' ' + y(v); pen = true; });
-      const dots = vals.map((v, i) => v == null ? '' : '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3" fill="' + color + '"><title>' + label + ' ' + MON[i] + ': ' + n(v) + '</title></circle>').join('');
+      const dots = vals.map((v, i) => v == null ? '' : '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (len > 20 ? 2 : 3) + '" fill="' + color + '"><title>' + label + ' ' + labels[i] + ': ' + n(v) + '</title></circle>').join('');
       return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linejoin="round"/>' + dots;
     }).join('');
     const legend = '<div class="nt-legend">' + series.map(([label, , color]) => '<span><i style="background:' + color + '"></i>' + label + '</span>').join('') + '</div>';
-    return '<div style="margin:10px 0 14px">' + legend + '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="Views per maand">' + grid + axis + lines + '</svg></div>';
+    return '<div style="margin:10px 0 14px">' + legend + '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="' + aria + '">' + grid + axis + lines + '</svg></div>';
   };
 
   // ---------- detail: tegels als tabs + maandspecificatie ----------
@@ -179,7 +205,7 @@
       const foot = '<div class="nt-row" style="' + grid + ';font-weight:700"><span>Totaal</span><span></span>' + cols.map(([k]) => '<span class="num">' + (any(k) ? n(tot(k)) : '\u2013') + '</span>').join('') + '</div>';
       const yrs = cfg.years.length > 1 ? '<div class="nt-years">' + cfg.years.map((y) => '<button type="button" data-year="' + y + '" class="' + (y === st.year ? 'active' : '') + '">' + y + '</button>').join('') + '</div>' : '';
       const note = vid && st.year === 2026 && m.bb[11] == null ? '<div class="nt-note">Blue Billywig van december volgt nog, dit is dus een ondergrens.</div>' : '';
-      el.innerHTML = yrs + (vid && cfg.line ? NT.monthLine(m) : '') + '<div class="nt-tabs">' + tabs + '</div>' + note + '<div class="nt-tbl">' + head + rows + foot + '</div>' + (cfg.extra ? cfg.extra(st.year) : '');
+      el.innerHTML = yrs + (cfg.line ? (vid ? NT.monthLine(m) : NT.weekLine(cfg.rows, st.year)) : '') + '<div class="nt-tabs">' + tabs + '</div>' + note + '<div class="nt-tbl">' + head + rows + foot + '</div>' + (cfg.extra ? cfg.extra(st.year) : '');
       if (NT.fillArt) NT.fillArt(el);
     }
     el.onclick = (e) => {
