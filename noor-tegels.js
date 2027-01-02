@@ -22,11 +22,9 @@
   .nt-logo.lg{width:56px;height:56px;border-radius:10px;font-size:20px}
   .nt-logo.nt-brand{background:none;border-radius:0}
   .nt-logo.nt-brand,.nt-logo.lg.nt-brand{width:auto;max-width:100%;justify-content:flex-start}
-  /* alle titellogo's even hoog (maat van Flow); het vlak zelf blijft even hoog */
-  .nt-brand img,.live-show-logo-lg.nt-brand img{height:21px;width:auto;max-width:none;object-fit:contain}
+  /* logo-bestanden zijn 56px hoog met vaste letterhoogte en basislijn */
+  .nt-brand img,.live-show-logo-lg.nt-brand img{height:56px;width:auto;max-width:none;object-fit:contain}
   .live-show-logo-lg.nt-brand{width:auto;display:flex;align-items:center;justify-content:center}
-  /* Plus: letters even hoog als de rest, de staart van de p hangt eronder */
-  .nt-brand img[src*="/plus-"]{height:27px;position:relative;top:3px}
   .live-show-logo-lg.nt-brand{background:none;border-radius:0;overflow:visible}
   .nt-brand img.nt-v-licht,[data-theme]:not([data-theme="dark"]) .nt-brand img.nt-v-donker{display:none}
   [data-theme]:not([data-theme="dark"]) .nt-brand img.nt-v-licht{display:block}
@@ -88,7 +86,7 @@
   const BRANDS = { 'Beleggers Belangen': 'beleggers', 'EW': 'ew', 'Fiets': 'fiets', 'Flow': 'flow', 'Formule 1': 'formule1', 'Happinez': 'happinez', 'Helden': 'helden', 'Landleven': 'landleven', 'Plus': 'plus', 'Psych': 'psychologie', 'Roots': 'roots', 'Truckstar': 'truckstar', 'YbH': 'yoga' };
   NT.brandImgs = function (brand) {
     const k = BRANDS[brand]; if (!k) return '';
-    return ['donker', 'licht'].map((v) => '<img class="nt-v-' + v + '" src="icons/logos/' + k + '-' + v + '.png?v=3" alt="' + esc(brand) + '" title="' + esc(brand) + '">').join('');
+    return ['donker', 'licht'].map((v) => '<img class="nt-v-' + v + '" src="icons/logos/' + k + '-' + v + '.png?v=4" alt="' + esc(brand) + '" title="' + esc(brand) + '">').join('');
   };
   // Staat het titellogo er, dan is de naam ernaast overbodig
   NT.hasBrand = (brand, url) => !url && !!BRANDS[brand];
