@@ -1,7 +1,7 @@
 /* Noor: REC-knop in de kop op elke pagina, "+ Nieuw project" alleen onder Projecten, nieuwe ondertitel. */
 (function () {
   const $ = (id) => document.getElementById(id);
-  const h1 = $('homeLink'); if (h1) h1.innerHTML = 'Noor <span>Video & Audio dashboard voor Creative Studio</span>';
+  const h1 = $('homeLink'); if (h1) h1.innerHTML = '<img class="nz-hlogo" src="/icons/noor-icon.svg" alt="">Noor <span>Video & Audio dashboard voor Creative Studio</span>';
   window.goHome = function () { if (window.showDashboard) window.showDashboard(); };
   // Terug vanuit een project of show brengt je naar het dashboard (de startpagina), niet naar Projecten
   window.closeProject = function (fromHistory) { if (window.showDashboard) window.showDashboard(!!fromHistory); };
