@@ -332,7 +332,7 @@
   .chart-legend { display: flex; gap: 16px; margin-top: 6px; font-size: 11px; color: var(--text-dim); }
   .chart-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
   .chart-tooltip { position: absolute; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 11px; line-height: 1.5; pointer-events: none; }
-  .stats-chart-svg { width: 100%; aspect-ratio: 640 / 220; height: auto; }
+  .stats-chart-svg { touch-action: pan-y; -webkit-tap-highlight-color: transparent; width: 100%; aspect-ratio: 640 / 220; height: auto; }
   .show-chart-wrap { position: relative; }
   .cmp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .cmp-head h3 { margin: 0; }
@@ -1382,12 +1382,12 @@ function renderStatsChart(stats, audioType) {
   }
 
   return `
-    <svg viewBox="0 0 ${width} ${height}" id="statsChartSvg" class="stats-chart-svg" style="overflow:visible;display:block;" onmousemove="handleChartHover(event)" onmouseleave="hideChartHover()">
+    <svg viewBox="0 0 ${width} ${height}" id="statsChartSvg" class="stats-chart-svg" style="overflow:visible;display:block;" onmousemove="handleChartHover(event)" ontouchstart="handleChartHover(event.touches[0])" ontouchmove="handleChartHover(event.touches[0])" onmouseleave="hideChartHover()">
       ${yGridLines}
       ${zones}
       ${dashedLines}
-      <polyline points="${dlPts}" fill="none" stroke="var(--accent)" stroke-width="1.25" opacity="0.55"/>
-      <polyline points="${ytPts}" fill="none" stroke="#c05fd1" stroke-width="1.25" opacity="0.55"/>
+      <polyline points="${dlPts}" fill="none" stroke="#f2f0ea" stroke-width="1.25" opacity="0.55"/>
+      <polyline points="${ytPts}" fill="none" stroke="#ef4444" stroke-width="1.25" opacity="0.55"/>
       <polyline points="${combPts}" fill="none" stroke="var(--text)" stroke-width="1.75"/>
       ${stats.map((s,i)=>`<circle cx="${xFor(i)}" cy="${yFor(combinedOf(s))}" r="3" fill="var(--text)"/>`).join('')}
       ${xLabels}
@@ -2108,7 +2108,7 @@ window.noorColor = function (name) {
   let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
   return 'hsl(' + (h % 360) + ',62%,64%)';
 };
-function cmpYear() { return window.__noorYear || Math.max(2026, new Date().getFullYear()); }
+function cmpYear() { const n = new Date(); return window.__noorYear || (n < new Date(2027, 0, 11) ? 2026 : Math.max(2026, n.getFullYear())); }
 // ---- Vergelijkingsgrafiek lopende podcasts (zelfde stijl als grafiek per podcast) ----
 function cmpState() {
   window.__cmp = window.__cmp || { mode: 'year', monthKey: null, hidden: [] };
@@ -2210,7 +2210,7 @@ function renderComparisonChartSvg(stats, shows) {
     return `<path d="${smoothPath(pts, 0.3)}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
   }).join('');
   return `
-    <svg viewBox="0 0 ${width} ${height}" id="compareChartSvg" class="stats-chart-svg" onmousemove="handleCompareChartHover(event)" onmouseleave="hideCompareChartHover()">
+    <svg viewBox="0 0 ${width} ${height}" id="compareChartSvg" class="stats-chart-svg" onmousemove="handleCompareChartHover(event)" ontouchstart="handleCompareChartHover(event.touches[0])" ontouchmove="handleCompareChartHover(event.touches[0])" onmouseleave="hideCompareChartHover()">
       ${grid}${xLabels}${lines}
       <g id="compareCrosshair" style="display:none;"><line id="compareCrossLine" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="var(--text-faint)" stroke-width="1" opacity="0.6"/><g id="compareHoverDots"></g></g>
     </svg>
@@ -2689,9 +2689,9 @@ function renderStatsMonthPager(showId, groupIndex) {
 }
 const METRIC_DEFS = [
   { key: 'totaal', label: 'Totaal', color: 'var(--text)', defaultOn: true },
-  { key: 'springcast', label: 'Audio', color: '#f2b84b', defaultOn: true },
-  { key: 'youtube', label: 'YouTube', color: '#e2585a', defaultOn: true },
-  { key: 'bb', label: 'Blue Billywig', color: '#5b8def', defaultOn: true }
+  { key: 'springcast', label: 'Audio', color: '#f2f0ea', defaultOn: true },
+  { key: 'youtube', label: 'YouTube', color: '#ef4444', defaultOn: true },
+  { key: 'bb', label: 'Blue Billywig', color: '#3b82f6', defaultOn: true }
 ];
 const SOURCE_DEFS = METRIC_DEFS.filter(m => m.key !== 'totaal');
 const YEAR_DASH = { 2027: 'none', 2026: 'none', 2025: '7,4', 2024: '2,3' };
@@ -2849,7 +2849,7 @@ function renderShowChart(showId, stats, audioType, activeMetrics) {
   const yearNote = years.length > 1 ? `<div class="hint" style="margin-top:4px;">Lijnstijl per jaar: ${years.map(y=>`${y} ${YEAR_DASH[y]==='none'?'(doorgetrokken)':(YEAR_DASH[y]==='7,4'?'(streep)':'(stip)')}`).join(', ')}</div>` : '';
 
   return `
-    <svg viewBox="0 0 ${width} ${height}" id="showChartSvg_${showId}" class="stats-chart-svg" onmousemove="handleShowChartHover(event,'${showId}')" onmouseleave="hideShowChartHover('${showId}')">
+    <svg viewBox="0 0 ${width} ${height}" id="showChartSvg_${showId}" class="stats-chart-svg" onmousemove="handleShowChartHover(event,'${showId}')" ontouchstart="handleShowChartHover(event.touches[0],'${showId}')" ontouchmove="handleShowChartHover(event.touches[0],'${showId}')" onmouseleave="hideShowChartHover('${showId}')">
       ${grid}${xLabels}${bench}${fills}${lines}
       <g id="showCrosshair_${showId}" style="display:none;"><line id="showCrossLine_${showId}" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="var(--text-faint)" stroke-width="1" opacity="0.6"/><g id="showHoverDots_${showId}"></g></g>
     </svg>
