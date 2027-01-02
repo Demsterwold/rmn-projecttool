@@ -26,7 +26,7 @@
 
   // Opbouw zijbalk
   const brand = document.createElement('div'); brand.className = 'nz-brand';
-  brand.innerHTML = '<div class="nz-av">D</div><div><b>Dorus</b><span>Video & Audio, RMN</span></div>';
+  brand.innerHTML = '<img class="nz-av nz-logo" src="/icons/noor-icon.svg" alt="Noor"><div><b>Dorus</b><span>Video & Audio, RMN</span></div>';
   const grp = (t) => { const d = document.createElement('div'); d.className = 'nz-group'; d.textContent = t; return d; };
   const order = [brand, grp('Werk'), $('navDash'), $('navHome'), $('navLiveShows'), grp('Mensen en doelen'), $('navTeam'), $('navOkr'), grp('Binnenkomend'), inbox];
   order.forEach((el) => { if (el) nav.appendChild(el); });
