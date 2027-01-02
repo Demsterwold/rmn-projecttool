@@ -35,7 +35,7 @@
   </header>
   <div id="app"><div class="state">Laden&hellip;</div></div>
 </div>
-<script src="noor-tegels.js?v=48"></script>
+<script src="noor-tegels.js?v=49"></script>
 <script>
 (function () {
   const NT = window.NoorTegels, esc = NT.esc, sum = NT.sum;
@@ -101,14 +101,14 @@
       const vt = s.video_brand ? S.shows.find((x) => isVid(x) && x.video_brand === s.video_brand) : null;
       app.innerHTML = back + '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(s.name, s.logo_url, true) + '<div><div class="nt-name" style="font-size:18px">' + esc(s.name) + '</div><div class="nt-note" style="margin:2px 0 0">Downloads uit Springcast of Omny, YouTube-views van de podcast en Blue Billywig apart.' + (vt ? ' Valt onder de titel <button class="nt-link" id="up" type="button">' + esc(vt.video_brand) + '</button>.' : '') + '</div></div></div><div id="d"></div>' + legend;
       NT.fillArt(app); if (vt) document.getElementById('up').onclick = () => { location.hash = '#v/' + encodeURIComponent(vt.video_brand); };
-      NT.mountDetail(document.getElementById('d'), { kind: 'pod', years: [2025, 2026, 2027], year: S.kind === 'pod' && S.year ? S.year : null, getMonths: (y) => NT.monthsFromWeeks(rows, y), onGo: go });
+      NT.mountDetail(document.getElementById('d'), { kind: 'pod', years: [2025, 2026, 2027], year: S.kind === 'pod' && S.year ? S.year : null, getMonths: (y) => NT.monthsFromWeeks(rows, y), line: true, rows: rows, extra: (y) => NT.weekTable(rows, y), onGo: go });
     } else {
       const brand = r.id, rows = S.vid.filter((x) => x.brand === brand);
       if (!rows.length) { app.innerHTML = back + '<div class="state">Niet gevonden.</div>'; return; }
       const fmts = S.shows.filter((x) => !isVid(x) && x.video_brand === brand);
       app.innerHTML = back + '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(brand, null, true, brand) + '<div>' + (NT.hasBrand(brand) ? '' : '<div class="nt-name" style="font-size:18px">' + esc(brand) + ' video</div>') + '<div class="nt-note" style="margin:2px 0 0">Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.</div></div></div><div id="d"></div>' + legend;
       NT.mountDetail(document.getElementById('d'), {
-        kind: 'vid', years: [2026, 2027], year: S.kind === 'vid' && S.year ? S.year : null,
+        kind: 'vid', years: [2026, 2027], line: true, year: S.kind === 'vid' && S.year ? S.year : null,
         getMonths: (y) => NT.monthsFromVideo(rows, y),
         extra: (y) => {
           const ytTotal = sum(NT.monthsFromVideo(rows, y).yt);

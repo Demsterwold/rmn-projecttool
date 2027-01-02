@@ -3,7 +3,7 @@
   // Vangnet: een oude, gecachete index.html laadt noor-tegels.js niet. Dan laden we het hier alsnog.
   if (!window.NoorTegels && !window.__noorTegelsLoading) {
     window.__noorTegelsLoading = true;
-    const sc = document.createElement('script'); sc.src = 'noor-tegels.js?v=48';
+    const sc = document.createElement('script'); sc.src = 'noor-tegels.js?v=49';
     sc.onload = () => { try { window.refreshComparisonChart && window.refreshComparisonChart(); } catch (e) {} };
     document.head.appendChild(sc);
   }
