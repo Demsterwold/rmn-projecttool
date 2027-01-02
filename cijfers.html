@@ -106,7 +106,7 @@
       const brand = r.id, rows = S.vid.filter((x) => x.brand === brand);
       if (!rows.length) { app.innerHTML = back + '<div class="state">Niet gevonden.</div>'; return; }
       const fmts = S.shows.filter((x) => !isVid(x) && x.video_brand === brand);
-      app.innerHTML = back + '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(brand, null, true, brand) + '<div><div class="nt-name" style="font-size:18px">' + esc(brand) + ' video</div><div class="nt-note" style="margin:2px 0 0">Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.</div></div></div><div id="d"></div>' + legend;
+      app.innerHTML = back + '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(brand, null, true, brand) + '<div>' + (NT.hasBrand(brand) ? '' : '<div class="nt-name" style="font-size:18px">' + esc(brand) + ' video</div>') + '<div class="nt-note" style="margin:2px 0 0">Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.</div></div></div><div id="d"></div>' + legend;
       NT.mountDetail(document.getElementById('d'), {
         kind: 'vid', years: [2026, 2027], year: S.kind === 'vid' && S.year ? S.year : null,
         getMonths: (y) => NT.monthsFromVideo(rows, y),

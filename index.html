@@ -2082,7 +2082,7 @@ async function loadLiveShows() {
             <div class="live-show-logo-lg${videoBrandImgs(s) ? ' nt-brand' : ''}" id="logo_${s.id}">${s.logo_url ? `<img src="${s.logo_url}" alt="">` : videoBrandImgs(s)}</div>
             ${shared ? '' : `<button class="live-show-logo-edit" title="Eigen afbeelding instellen" onclick="event.stopPropagation(); triggerShowLogoUpload('${s.id}')">\u{1F4F7}</button>
             <input type="file" accept="image/*" class="hidden" id="showlogofile_${s.id}" onchange="event.stopPropagation(); handleShowLogoSelected('${s.id}')">`}
-            <span class="live-show-name">${escapeHtml(s.name)}</span>
+            ${videoBrandImgs(s) ? '' : `<span class="live-show-name">${escapeHtml(s.name)}</span>`}
           </div>
         `).join('')}
       </div>
