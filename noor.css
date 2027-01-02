@@ -225,7 +225,7 @@ html,body{overflow-x:clip!important}
   .proj-row:hover{background:transparent!important}
 }
 
-.nz-av.nz-logo{width:34px;height:34px;border-radius:9px;background:#180B03;object-fit:cover;display:block}
+.nz-av.nz-logo{width:34px;height:34px;border-radius:0;background:none;color:var(--text);display:block}
 
-.nz-hlogo{display:none;width:26px;height:26px;border-radius:7px;vertical-align:-6px;margin-right:8px}
+.nz-hlogo{display:none;width:28px;height:28px;color:var(--text);vertical-align:-7px;margin-right:8px}
 @media(max-width:760px){.nz-hlogo{display:inline-block}}
