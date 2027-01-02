@@ -74,14 +74,14 @@
     } else {
       items = S.shows.filter((s) => !isVid(s)).map((s) => {
         const r = S.stats.filter((x) => x.show_id === s.id && x.year === S.year), dl = sum(r.map((x) => x.downloads)), yt = sum(r.map((x) => x.youtube_views)), bb = sum(r.map((x) => x.bb_views));
-        return { name: s.name, logo: s.logo_url, showLogo: true, hideZero: true, total: dl, parts: [{ c: 'dl', label: 'Downloads', v: dl }, { c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bb }], open: 'show:' + s.id };
+        return { name: s.name, logo: s.logo_url, showLogo: true, hideZero: true, total: dl, parts: [{ c: 'dl', label: 'Audio', v: dl }, { c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bb }], open: 'show:' + s.id };
       }).filter((t) => t.parts.some((p) => p.v > 0));
     }
     items.sort((a, b) => b.total - a.total);
     app.innerHTML = '<div class="bar"><div class="nt-years" id="kinds"><button data-k="pod" class="' + (S.kind === 'pod' ? 'active' : '') + '">Podcasts</button><button data-k="vid" class="' + (S.kind === 'vid' ? 'active' : '') + '">Video</button></div>' +
       '<div class="nt-years" id="yrs">' + years().map((y) => '<button data-y="' + y + '" class="' + (y === S.year ? 'active' : '') + '">' + y + '</button>').join('') + '</div>' +
       '<input class="search" id="q" type="search" placeholder="Zoek een ' + (S.kind === 'vid' ? 'titel' : 'podcast') + '" value="' + esc(S.q) + '"></div>' +
-      '<div class="nt-note">' + (S.kind === 'vid' ? 'Klik op een titel voor de maanden per platform en de formats erbinnen.' : 'Klik op een podcast voor de maanden per platform.') + ' ' + lastNote() + '</div>' +
+      '<div class="nt-note">' + (S.kind === 'vid' ? 'Klik op een titel voor de maanden per platform en de formats erbinnen.' : 'Klik op een podcast voor de maanden per platform.') + ' ' + lastNote() + '</div>' + NT.legend(S.kind === 'vid' ? ['yt', 'bb'] : ['dl', 'yt', 'bb']) +
       (items.length ? '<div class="nt-grid" id="grid">' + items.map((t) => NT.card(t)).join('') + '</div>' : '<div class="state">Nog geen cijfers voor ' + S.year + '.</div>') + legend;
     NT.fillArt(app);
     const filter = () => { const q = S.q.trim().toLowerCase(); app.querySelectorAll('#grid .nt-card').forEach((c) => { c.hidden = !!q && c.dataset.name.indexOf(q) < 0; }); };

@@ -73,13 +73,13 @@
       const st = window.__comparisonStats || [];
       items = shows.filter((s) => !isVid(s)).map((s) => {
         const r = st.filter((x) => x.show_id === s.id), dl = sum(r.map((x) => x.downloads)), yt = sum(r.map((x) => x.youtube_views)), bb = sum(r.map((x) => x.bb_views));
-        return { name: s.name, logo: s.logo_url, showLogo: true, hideZero: true, total: dl, parts: [{ c: 'dl', label: 'Downloads', v: dl }, { c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bb }], open: 'show:' + s.id };
+        return { name: s.name, logo: s.logo_url, showLogo: true, hideZero: true, total: dl, parts: [{ c: 'dl', label: 'Audio', v: dl }, { c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bb }], open: 'show:' + s.id };
       }).filter((t) => t.parts.some((p) => p.v > 0));
     }
     items.sort((x, y) => y.total - x.total);
     const note = vid ? 'Video per titel, 2026. YouTube is het totaal van het kanaal (podcasts inbegrepen), Blue Billywig komt uit de OKR-Excel. Klik op een titel voor de maanden per platform en de formats erbinnen.'
       : 'Podcasts, ' + cmpYear() + '. Downloads uit Springcast of Omny, YouTube en Blue Billywig apart. Klik op een podcast voor de weken en maanden per platform.';
-    box.innerHTML = '<div class="nd-s" style="margin:12px 0 8px">' + note + '</div><div class="nt-grid">' + items.map((t) => NT.card(t)).join('') + '</div>';
+    box.innerHTML = '<div class="nd-s" style="margin:12px 0 4px">' + note + '</div>' + NT.legend(vid ? ['yt', 'bb'] : ['dl', 'yt', 'bb']) + '<div class="nt-grid">' + items.map((t) => NT.card(t)).join('') + '</div>';
     NT.fillArt(box);
     box.onclick = (e) => { const c = e.target.closest('[data-go]'); if (!c || !c.dataset.go) return; if (c.dataset.go.indexOf('show:') === 0) openShow(c.dataset.go.slice(5)); };
   }
