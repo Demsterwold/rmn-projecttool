@@ -25,7 +25,8 @@
   .nt-bar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--border,#2b2f38)}
   .nt-bar i{display:block;height:6px}
   .nt-lab{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--text-dim,#8b8f99);margin-top:6px}
-  .nt-dl{background:var(--accent,#5b8def)}.nt-yt{background:var(--text,#e8e6e0)}.nt-bb{background:var(--orange,#e0a63a)}
+  .nt-dl{background:#34c38f}.nt-yt{background:#ef4444}.nt-bb{background:#e0a63a}
+  .nt-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text-dim,#8b8f99);margin:6px 0 10px}.nt-legend span{display:inline-flex;align-items:center;gap:6px}.nt-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
   .nt-note{font-size:12px;color:var(--text-dim,#8b8f99);margin:8px 0}
   .nt-years{display:inline-flex;gap:0;border:1px solid var(--border,#2b2f38);border-radius:8px;overflow:hidden;margin:0 0 4px}
   .nt-years button{background:none;border:0;color:var(--text-dim,#8b8f99);padding:6px 14px;cursor:pointer;font:inherit;font-size:13px;min-height:34px}
@@ -87,6 +88,12 @@
     });
   };
 
+  // Vaste kleur per platform, overal hetzelfde
+  NT.legend = function (kinds) {
+    const d = { dl: ['Audio (downloads)', 'dl'], yt: ['YouTube', 'yt'], bb: ['Blue Billywig', 'bb'] };
+    return '<div class="nt-legend">' + (kinds || ['dl', 'yt', 'bb']).map((k) => '<span><i class="nt-' + d[k][1] + '"></i>' + d[k][0] + '</span>').join('') + '</div>';
+  };
+
   // ---------- tegel (overzicht) ----------
   // o: {name, logo (url|null), showLogo, total, parts:[{c:'dl'|'yt'|'bb', label, v}], open}
   NT.card = function (o) {
@@ -106,7 +113,7 @@
     const st = { year: cfg.year || dataYear(), active: cfg.kind === 'vid' ? 'all' : 'dl' };
     const defs = cfg.kind === 'vid'
       ? [['all', 'Totaal video', ''], ['yt', 'YouTube', 'yt'], ['bb', 'Blue Billywig', 'bb']]
-      : [['dl', 'Downloads', 'dl'], ['yt', 'YouTube', 'yt'], ['bb', 'Blue Billywig', 'bb']];
+      : [['dl', 'Audio (downloads)', 'dl'], ['yt', 'YouTube', 'yt'], ['bb', 'Blue Billywig', 'bb']];
     function render() {
       const m = cfg.getMonths(st.year); const vid = cfg.kind === 'vid';
       const val = (k, i) => k === 'all' ? (m.yt[i] == null && m.bb[i] == null ? null : (m.yt[i] || 0) + (m.bb[i] || 0)) : m[k][i];
@@ -117,7 +124,7 @@
         const pct = vid && k !== 'all' && grand ? ' \u00b7 ' + Math.round(tot(k) / grand * 100) + '%' : '';
         return '<div class="nt-card nt-tab' + (st.active === k ? ' on' : '') + '" data-tab="' + k + '"><div class="t">' + (c ? '<i class="nt-' + c + '"></i>' : '') + esc(label) + pct + '</div><div class="nt-big">' + (any(k) ? n(tot(k)) : '\u2013') + '</div></div>';
       }).join('');
-      const cols = vid ? [['yt', 'YouTube'], ['bb', 'Blue Billywig'], ['all', 'Totaal']] : [['dl', 'Downloads'], ['yt', 'YouTube'], ['bb', 'Blue Billywig']];
+      const cols = vid ? [['yt', 'YouTube'], ['bb', 'Blue Billywig'], ['all', 'Totaal']] : [['dl', 'Audio'], ['yt', 'YouTube'], ['bb', 'Blue Billywig']];
       const grid = 'grid-template-columns:44px minmax(50px,1fr) repeat(' + cols.length + ',minmax(72px,auto))';
       const act = st.active; const mx = Math.max(1, ...MON.map((_, i) => val(act, i) || 0));
       const rows = MON.map((mm, i) => {
