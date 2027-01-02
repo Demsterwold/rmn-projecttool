@@ -3,7 +3,7 @@
   // Vangnet: een oude, gecachete index.html laadt noor-tegels.js niet. Dan laden we het hier alsnog.
   if (!window.NoorTegels && !window.__noorTegelsLoading) {
     window.__noorTegelsLoading = true;
-    const sc = document.createElement('script'); sc.src = 'noor-tegels.js?v=42';
+    const sc = document.createElement('script'); sc.src = 'noor-tegels.js?v=43';
     sc.onload = () => { try { window.refreshComparisonChart && window.refreshComparisonChart(); } catch (e) {} };
     document.head.appendChild(sc);
   }
@@ -74,7 +74,7 @@
     if (vid) {
       items = VIDEO.map((b) => {
         const yt = sum(b.yt), bbw = sum(b.bbw), sh = shows.find((s) => isVid(s) && s.video_brand === b.brand);
-        return { name: b.brand, total: yt + bbw, parts: [{ c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bbw }], pct: true, open: sh ? 'show:' + sh.id : '' };
+        return { name: b.brand, brand: b.brand, showLogo: true, logo: sh && sh.logo_url, total: yt + bbw, parts: [{ c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bbw }], pct: true, open: sh ? 'show:' + sh.id : '' };
       }).filter((t) => t.total > 0);
     } else {
       const st = window.__comparisonStats || [];

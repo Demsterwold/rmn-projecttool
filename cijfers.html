@@ -35,7 +35,7 @@
   </header>
   <div id="app"><div class="state">Laden&hellip;</div></div>
 </div>
-<script src="noor-tegels.js"></script>
+<script src="noor-tegels.js?v=43"></script>
 <script>
 (function () {
   const NT = window.NoorTegels, esc = NT.esc, sum = NT.sum;
@@ -71,7 +71,7 @@
     let items;
     if (S.kind === 'vid') {
       const by = {}; S.vid.filter((r) => r.year === S.year).forEach((r) => { const b = by[r.brand] = by[r.brand] || { yt: 0, bb: 0 }; b.yt += Number(r.yt_views || 0); b.bb += Number(r.bbw_views || 0); });
-      items = Object.keys(by).map((k) => ({ name: k, total: by[k].yt + by[k].bb, parts: [{ c: 'yt', label: 'YouTube', v: by[k].yt }, { c: 'bb', label: 'BBW', v: by[k].bb }], pct: true, open: 'brand:' + k })).filter((t) => t.total > 0);
+      items = Object.keys(by).map((k) => ({ name: k, brand: k, showLogo: true, total: by[k].yt + by[k].bb, parts: [{ c: 'yt', label: 'YouTube', v: by[k].yt }, { c: 'bb', label: 'BBW', v: by[k].bb }], pct: true, open: 'brand:' + k })).filter((t) => t.total > 0);
     } else {
       items = S.shows.filter((s) => !isVid(s)).map((s) => {
         const r = S.stats.filter((x) => x.show_id === s.id && x.year === S.year), dl = sum(r.map((x) => x.downloads)), yt = sum(r.map((x) => x.youtube_views)), bb = sum(r.map((x) => x.bb_views));
@@ -106,7 +106,7 @@
       const brand = r.id, rows = S.vid.filter((x) => x.brand === brand);
       if (!rows.length) { app.innerHTML = back + '<div class="state">Niet gevonden.</div>'; return; }
       const fmts = S.shows.filter((x) => !isVid(x) && x.video_brand === brand);
-      app.innerHTML = back + '<div class="nt-head" style="margin:0 0 6px"><div><div class="nt-name" style="font-size:18px">' + esc(brand) + ' video</div><div class="nt-note" style="margin:2px 0 0">Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.</div></div></div><div id="d"></div>' + legend;
+      app.innerHTML = back + '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(brand, null, true, brand) + '<div>' + (NT.hasBrand(brand) ? '' : '<div class="nt-name" style="font-size:18px">' + esc(brand) + ' video</div>') + '<div class="nt-note" style="margin:2px 0 0">Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.</div></div></div><div id="d"></div>' + legend;
       NT.mountDetail(document.getElementById('d'), {
         kind: 'vid', years: [2026, 2027], year: S.kind === 'vid' && S.year ? S.year : null,
         getMonths: (y) => NT.monthsFromVideo(rows, y),

@@ -2079,10 +2079,10 @@ async function loadLiveShows() {
         ${shows.map(s => `
           <div class="live-show-tile" onclick="${shared ? `openSharedShowFromOverview('${s.id}')` : `openShow('${s.id}')`}">
             ${shared ? '' : `<button class="live-show-delete" onclick="event.stopPropagation(); deleteLiveShow('${s.id}')">\u00d7</button>`}
-            <div class="live-show-logo-lg" id="logo_${s.id}">${s.logo_url ? `<img src="${s.logo_url}" alt="">` : ''}</div>
+            <div class="live-show-logo-lg${videoBrandImgs(s) ? ' nt-brand' : ''}" id="logo_${s.id}">${s.logo_url ? `<img src="${s.logo_url}" alt="">` : videoBrandImgs(s)}</div>
             ${shared ? '' : `<button class="live-show-logo-edit" title="Eigen afbeelding instellen" onclick="event.stopPropagation(); triggerShowLogoUpload('${s.id}')">\u{1F4F7}</button>
             <input type="file" accept="image/*" class="hidden" id="showlogofile_${s.id}" onchange="event.stopPropagation(); handleShowLogoSelected('${s.id}')">`}
-            <span class="live-show-name">${escapeHtml(s.name)}</span>
+            ${videoBrandImgs(s) ? '' : `<span class="live-show-name">${escapeHtml(s.name)}</span>`}
           </div>
         `).join('')}
       </div>
@@ -2094,7 +2094,7 @@ async function loadLiveShows() {
       </div>`}
     `;
     if (shows.length) refreshComparisonChart();
-    shows.forEach(s => { if (!s.logo_url) loadShowArtwork(s.id, s.name); });
+    shows.forEach(s => { if (!s.logo_url && !videoBrandImgs(s)) loadShowArtwork(s.id, s.name); });
   } catch (e) {
     view.innerHTML = `<div class="state-msg">Kon lopende podcasts niet laden (${escapeHtml(e.message)}).<br><button class="small" onclick="loadLiveShows()">Opnieuw proberen</button></div>`;
   }
@@ -2291,6 +2291,7 @@ function openSharedShowFromOverview(showId) {
   history.pushState({ view: 'showsshared', id: showId }, '', window.location.pathname + '?showsshare=1&s=' + encodeURIComponent(showId));
   openShow(showId, true, true);
 }
+function videoBrandImgs(s) { return !s.logo_url && s.audio_type === 'video' && window.NoorTegels ? window.NoorTegels.brandImgs(s.video_brand) : ''; }
 async function loadShowArtwork(showId, name) {
   const el = document.getElementById('logo_' + showId);
   if (!el) return;
@@ -4842,8 +4843,8 @@ if (__initialRoute.view === 'shared') {
 <script src="noor.js"></script>
 <script src="noor-inbox.js"></script>
 <script src="noor-project.js"></script>
-<script src="noor-tegels.js?v=42"></script>
-<script src="noor-cijfers.js?v=42"></script>
+<script src="noor-tegels.js?v=43"></script>
+<script src="noor-cijfers.js?v=43"></script>
 <script src="noor-okr.js"></script>
 <script src="noor-team.js"></script>
 <script src="noor-header.js"></script>
