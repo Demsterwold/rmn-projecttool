@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cijfers podcast en video | RMN</title>
+<link rel="icon" href="favicon.ico">
+<style>
+  :root{--bg:#14161a;--panel:#1c1f25;--panel-hover:#22262e;--border:#2b2f38;--text:#e8e6e0;--text-dim:#8b8f99;--text-faint:#565b66;--accent:#5b8def;--orange:#e0a63a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.45}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  header img{width:30px;height:30px;border-radius:7px}
+  header h1{font-size:18px;margin:0;font-weight:650}
+  header .sub{font-size:12px;color:var(--text-dim)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  .bar .nt-years{margin:0}
+  .search{flex:1;min-width:180px;max-width:320px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;min-height:36px}
+  .search::placeholder{color:var(--text-faint)}
+  .state{color:var(--text-dim);padding:40px 0;text-align:center}
+  .back{margin:0 0 12px;display:inline-block}
+  .foot{margin-top:28px;font-size:12px;color:var(--text-dim);border-top:1px solid var(--border);padding-top:12px}
+  .nt-card[hidden]{display:none}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="icons/favicon-48.png" alt="">
+    <div><h1>Cijfers podcast en video</h1><div class="sub">RMN Video &amp; Audio. Alleen-lezen overzicht.</div></div>
+  </header>
+  <div id="app"><div class="state">Laden&hellip;</div></div>
+</div>
+<script src="noor-tegels.js"></script>
+<script>
+(function () {
+  const NT = window.NoorTegels, esc = NT.esc, sum = NT.sum;
+  const SB = 'https://oxzdddxjcqmhwsxiupic.supabase.co', KEY = 'sb_publishable_SpubcyCBwiZaZyjoA-LiCw_276Kf1rJ';
+  const app = document.getElementById('app');
+  // Alleen lezen: deze pagina doet uitsluitend GET-verzoeken op drie cijfertabellen.
+  async function get(table, q) {
+    let out = [], from = 0; const step = 1000;
+    for (;;) {
+      const r = await fetch(SB + '/rest/v1/' + table + '?' + q, { headers: { apikey: KEY, Range: from + '-' + (from + step - 1), 'Range-Unit': 'items' } });
+      if (!r.ok) throw new Error(table + ' ' + r.status);
+      const d = await r.json(); out = out.concat(d); if (d.length < step) break; from += step;
+    }
+    return out;
+  }
+  const S = { shows: [], stats: [], vid: [], kind: 'pod', year: null, q: '' };
+  const isVid = (s) => s.audio_type === 'video';
+  const years = () => S.kind === 'vid' ? [2026, 2027] : [2025, 2026, 2027];
+  const hasData = (y) => S.kind === 'vid' ? S.vid.some((r) => r.year === y && (r.yt_views || r.bbw_views)) : S.stats.some((r) => r.year === y && (r.downloads || r.youtube_views || r.bb_views));
+  function defaultYear() { const ys = years().slice().reverse().filter(hasData); return ys[0] || 2026; }
+
+  function route() { const h = decodeURIComponent(location.hash.replace(/^#/, '')); const m = h.match(/^(p|v)\/(.+)$/); return m ? { t: m[1], id: m[2] } : null; }
+  function go(v) { if (v.indexOf('show:') === 0) location.hash = '#p/' + encodeURIComponent(v.slice(5)); else if (v.indexOf('brand:') === 0) location.hash = '#v/' + encodeURIComponent(v.slice(6)); }
+
+  function lastNote() {
+    if (S.kind === 'vid') { const r = S.vid.filter((x) => x.year === S.year && (x.yt_views != null || x.bbw_views != null)); const m = Math.max(0, ...r.map((x) => x.month)); return m ? 'Cijfers t/m ' + NT.FULL[m - 1] + ' ' + S.year + '.' : ''; }
+    const r = S.stats.filter((x) => x.year === S.year && (x.downloads != null || x.youtube_views != null || x.bb_views != null)); const w = Math.max(0, ...r.map((x) => x.week_number)); return w ? 'Cijfers t/m week ' + w + ' van ' + S.year + '.' : '';
+  }
+  const legend = '<div class="foot">Downloads komen uit Springcast en Omny. Bij podcasts zijn de YouTube-views die van de podcast zelf; bij video is YouTube het totaal van het kanaal, podcasts inbegrepen. Blue Billywig staat apart en wordt niet bij de downloads opgeteld.</div>';
+
+  function overview() {
+    if (!S.year) S.year = defaultYear();
+    let items;
+    if (S.kind === 'vid') {
+      const by = {}; S.vid.filter((r) => r.year === S.year).forEach((r) => { const b = by[r.brand] = by[r.brand] || { yt: 0, bb: 0 }; b.yt += Number(r.yt_views || 0); b.bb += Number(r.bbw_views || 0); });
+      items = Object.keys(by).map((k) => ({ name: k, total: by[k].yt + by[k].bb, parts: [{ c: 'yt', label: 'YouTube', v: by[k].yt }, { c: 'bb', label: 'BBW', v: by[k].bb }], pct: true, open: 'brand:' + k })).filter((t) => t.total > 0);
+    } else {
+      items = S.shows.filter((s) => !isVid(s)).map((s) => {
+        const r = S.stats.filter((x) => x.show_id === s.id && x.year === S.year), dl = sum(r.map((x) => x.downloads)), yt = sum(r.map((x) => x.youtube_views)), bb = sum(r.map((x) => x.bb_views));
+        return { name: s.name, logo: s.logo_url, showLogo: true, hideZero: true, total: dl, parts: [{ c: 'dl', label: 'Downloads', v: dl }, { c: 'yt', label: 'YouTube', v: yt }, { c: 'bb', label: 'BBW', v: bb }], open: 'show:' + s.id };
+      }).filter((t) => t.parts.some((p) => p.v > 0));
+    }
+    items.sort((a, b) => b.total - a.total);
+    app.innerHTML = '<div class="bar"><div class="nt-years" id="kinds"><button data-k="pod" class="' + (S.kind === 'pod' ? 'active' : '') + '">Podcasts</button><button data-k="vid" class="' + (S.kind === 'vid' ? 'active' : '') + '">Video</button></div>' +
+      '<div class="nt-years" id="yrs">' + years().map((y) => '<button data-y="' + y + '" class="' + (y === S.year ? 'active' : '') + '">' + y + '</button>').join('') + '</div>' +
+      '<input class="search" id="q" type="search" placeholder="Zoek een ' + (S.kind === 'vid' ? 'titel' : 'podcast') + '" value="' + esc(S.q) + '"></div>' +
+      '<div class="nt-note">' + (S.kind === 'vid' ? 'Klik op een titel voor de maanden per platform en de formats erbinnen.' : 'Klik op een podcast voor de maanden per platform.') + ' ' + lastNote() + '</div>' +
+      (items.length ? '<div class="nt-grid" id="grid">' + items.map((t) => NT.card(t)).join('') + '</div>' : '<div class="state">Nog geen cijfers voor ' + S.year + '.</div>') + legend;
+    NT.fillArt(app);
+    const filter = () => { const q = S.q.trim().toLowerCase(); app.querySelectorAll('#grid .nt-card').forEach((c) => { c.hidden = !!q && c.dataset.name.indexOf(q) < 0; }); };
+    filter();
+    document.getElementById('q').oninput = (e) => { S.q = e.target.value; filter(); };
+    document.getElementById('kinds').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { S.kind = b.dataset.k; S.year = null; S.q = ''; overview(); } };
+    document.getElementById('yrs').onclick = (e) => { const b = e.target.closest('[data-y]'); if (b) { S.year = Number(b.dataset.y); overview(); } };
+    const g = document.getElementById('grid'); if (g) g.onclick = (e) => { const c = e.target.closest('[data-go]'); if (c && c.dataset.go) go(c.dataset.go); };
+  }
+
+  function detail(r) {
+    const back = '<a class="nt-link back" href="#">&larr; alle ' + (r.t === 'v' ? 'titels' : 'podcasts') + '</a>';
+    if (r.t === 'p') {
+      const s = S.shows.find((x) => x.id === r.id); if (!s) { app.innerHTML = back + '<div class="state">Niet gevonden.</div>'; return; }
+      const rows = S.stats.filter((x) => x.show_id === s.id);
+      const vt = s.video_brand ? S.shows.find((x) => isVid(x) && x.video_brand === s.video_brand) : null;
+      app.innerHTML = back + '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(s.name, s.logo_url, true) + '<div><div class="nt-name" style="font-size:18px">' + esc(s.name) + '</div><div class="nt-note" style="margin:2px 0 0">Downloads uit Springcast of Omny, YouTube-views van de podcast en Blue Billywig apart.' + (vt ? ' Valt onder de titel <button class="nt-link" id="up" type="button">' + esc(vt.video_brand) + '</button>.' : '') + '</div></div></div><div id="d"></div>' + legend;
+      NT.fillArt(app); if (vt) document.getElementById('up').onclick = () => { location.hash = '#v/' + encodeURIComponent(vt.video_brand); };
+      NT.mountDetail(document.getElementById('d'), { kind: 'pod', years: [2025, 2026, 2027], year: S.kind === 'pod' && S.year ? S.year : null, getMonths: (y) => NT.monthsFromWeeks(rows, y), onGo: go });
+    } else {
+      const brand = r.id, rows = S.vid.filter((x) => x.brand === brand);
+      if (!rows.length) { app.innerHTML = back + '<div class="state">Niet gevonden.</div>'; return; }
+      const fmts = S.shows.filter((x) => !isVid(x) && x.video_brand === brand);
+      app.innerHTML = back + '<div class="nt-head" style="margin:0 0 6px"><div><div class="nt-name" style="font-size:18px">' + esc(brand) + ' video</div><div class="nt-note" style="margin:2px 0 0">Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.</div></div></div><div id="d"></div>' + legend;
+      NT.mountDetail(document.getElementById('d'), {
+        kind: 'vid', years: [2026, 2027], year: S.kind === 'vid' && S.year ? S.year : null,
+        getMonths: (y) => NT.monthsFromVideo(rows, y),
+        extra: (y) => {
+          const ytTotal = sum(NT.monthsFromVideo(rows, y).yt);
+          return NT.formatsHtml(fmts.map((f) => { const m = NT.monthsFromWeeks(S.stats.filter((x) => x.show_id === f.id), y); const has = (a) => a.some((v) => v != null); return { id: f.id, name: f.name, logo: f.logo_url, yt: has(m.yt) ? sum(m.yt) : null, bb: has(m.bb) ? sum(m.bb) : null }; }), ytTotal);
+        },
+        onGo: go
+      });
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function render() { const r = route(); if (r) detail(r); else overview(); }
+  window.addEventListener('hashchange', render);
+  Promise.all([
+    get('live_shows', 'select=id,name,logo_url,audio_type,video_brand&order=name.asc'),
+    get('show_stats', 'select=show_id,year,week_number,downloads,youtube_views,bb_views&order=year.asc,week_number.asc'),
+    get('video_stats', 'select=brand,year,month,yt_views,bbw_views')
+  ]).then(([a, b, c]) => { S.shows = a; S.stats = b; S.vid = c; render(); })
+    .catch((e) => { app.innerHTML = '<div class="state">De cijfers konden niet worden geladen. Probeer het later nog eens.</div>'; console.warn(e); });
+})();
+</script>
+</body>
+</html>
