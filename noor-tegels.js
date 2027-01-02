@@ -187,12 +187,15 @@
   const inApp = (id) => 'openShow(\'' + id + '\')';
   async function mountShow(showId) {
     const host = document.getElementById('showTabContent_stats_' + showId); if (!host || document.getElementById('noorTegels_' + showId)) return;
-    const show = (await sbSelect('live_shows', 'id=eq.' + showId + '&select=*'))[0]; if (!show) return;
+    const show = (await sbSelect('live_shows', 'id=eq.' + showId + '&select=*'))[0]; if (!show || document.getElementById('noorTegels_' + showId)) return;
     const brand = show.video_brand; const isVideoTitle = show.audio_type === 'video' && brand;
     const panel = document.createElement('div'); panel.id = 'noorTegels_' + showId; panel.style.cssText = 'margin:4px 0 18px';
     const head = '<div class="nt-head" style="margin:0 0 6px">' + NT.logoHtml(show.name, show.logo_url, true, isVideoTitle ? brand : null) + '<div>' + (isVideoTitle && NT.hasBrand(brand, show.logo_url) ? '' : '<div class="nt-name" style="font-size:16px">' + esc(show.name) + '</div>') + '<div class="nt-note" style="margin:2px 0 0">' + (isVideoTitle ? 'Alle video van deze titel. YouTube is het totaal van het kanaal, podcasts inbegrepen.' : 'Downloads uit Springcast of Omny, YouTube-views van de podcast en Blue Billywig apart.') + '</div></div></div>';
     const body = document.createElement('div'); panel.innerHTML = head; panel.appendChild(body);
-    host.insertBefore(panel, host.firstChild);
+    // Eerst de lijngrafiek, daarna de cijfertegels met maandbalkjes. Videotitels hebben geen lijngrafiek.
+    const chart = isVideoTitle ? null : document.getElementById('showChartWrap_' + showId);
+    if (chart) { chart.after(panel); panel.style.marginTop = '22px'; panel.firstChild.querySelectorAll('.nt-logo, .nt-name').forEach((x) => x.remove()); }
+    else host.insertBefore(panel, host.firstChild);
     const go = (v) => { if (v.indexOf('show:') === 0) openShow(v.slice(5)); };
     if (isVideoTitle) {
       const tabBtn = document.getElementById('showTabBtn_stats_' + showId); if (tabBtn) tabBtn.textContent = 'Cijfers';
@@ -229,4 +232,13 @@
   }
   const o = window.openShow;
   window.openShow = async function () { const r = await o.apply(this, arguments); try { await mountShow(arguments[0]); } catch (e) { console.warn('noor-tegels', e); } return r; };
+  // Directe link (?show=...): de app kan de pagina al openen voordat dit bestand geladen is
+  const direct = new URLSearchParams(location.search).get('show');
+  if (direct) {
+    let tries = 0;
+    const t = setInterval(() => {
+      if (document.getElementById('showChartWrap_' + direct)) { clearInterval(t); mountShow(direct).catch((e) => console.warn('noor-tegels', e)); }
+      else if (++tries > 40) clearInterval(t);
+    }, 250);
+  }
 })();
