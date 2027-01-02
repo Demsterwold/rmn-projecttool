@@ -1,5 +1,12 @@
 /* Noor: Cijfers met tabs Podcasts en Video. Podcasts = downloads + YouTube, Video = Blue Billywig. Per titel aan/uit blijft werken. */
 (function () {
+  // Vangnet: een oude, gecachete index.html laadt noor-tegels.js niet. Dan laden we het hier alsnog.
+  if (!window.NoorTegels && !window.__noorTegelsLoading) {
+    window.__noorTegelsLoading = true;
+    const sc = document.createElement('script'); sc.src = 'noor-tegels.js?v=42';
+    sc.onload = () => { try { window.refreshComparisonChart && window.refreshComparisonChart(); } catch (e) {} };
+    document.head.appendChild(sc);
+  }
   const KEY = '__noorKind';
   const kind = () => window[KEY] || 'pod';
   const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
