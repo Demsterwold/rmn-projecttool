@@ -1,7 +1,7 @@
 /* Noor: REC-knop in de kop op elke pagina, "+ Nieuw project" alleen onder Projecten, nieuwe ondertitel. */
 (function () {
   const $ = (id) => document.getElementById(id);
-  const h1 = $('homeLink'); if (h1) h1.innerHTML = '<img class="nz-hlogo" src="/icons/noor-icon.svg" alt="">Noor <span>Video & Audio dashboard voor Creative Studio</span>';
+  const h1 = $('homeLink'); if (h1) h1.innerHTML = '<svg class="nz-hlogo" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="170" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="6"/><circle cx="374.4" cy="134.0" r="22" fill="#F97316"/><path fill="currentColor" d="M296.365 348.88 218.33499999999998 258.7V348.88H163.52499999999998V163.11999999999998H215.635L293.66499999999996 254.64999999999998V163.11999999999998H348.475V348.88Z"/></svg>Noor <span>Video & Audio dashboard voor Creative Studio</span>';
   window.goHome = function () { if (window.showDashboard) window.showDashboard(); };
   // Terug vanuit een project of show brengt je naar het dashboard (de startpagina), niet naar Projecten
   window.closeProject = function (fromHistory) { if (window.showDashboard) window.showDashboard(!!fromHistory); };
